@@ -24,7 +24,7 @@ button{touch-action:manipulation}
 .ic{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:var(--stroke,2);stroke-linecap:round;stroke-linejoin:round}
 
 /* Icon lines are as thick as the letters beside them: thicker next to bold names */
-.cat>h2 .bd,#cats [aria-pressed=true],#card .hd>.bd,.m.on .bd,.dot.hot{--stroke:2.5}
+.cat>h2 .bd,#card .hd>.bd,.m.on .bd,.dot.hot{--stroke:2.5}
 
 .hero{position:relative;background:var(--sea);color:#fff}
 .hero .w{position:relative;height:120px}
@@ -59,13 +59,14 @@ button{touch-action:manipulation}
 /* app.js adds these while there are more buttons to that side */
 .kinds .w{--l:0px;--r:0px;scroll-padding:0 44px}.kinds .more-l{--l:32px}.kinds .more-r{--r:32px}
 .kinds .more-l,.kinds .more-r{-webkit-mask-image:linear-gradient(90deg,#0000,#000 var(--l),#000 calc(100% - var(--r)),#0000);mask-image:linear-gradient(90deg,#0000,#000 var(--l),#000 calc(100% - var(--r)),#0000)}
-#cats{display:flex;gap:8px;flex:none}
-#cats button{display:flex;align-items:center;gap:7px;flex:none;border:1.5px solid var(--edge);border-radius:22px;background:none;color:#fff;padding:0 14px 0 9px;font-size:15px;white-space:nowrap}
-#cats button:first-child{padding:0 16px}
-#cats .bd{width:26px;height:26px;box-shadow:0 0 0 1.5px #fff}#cats .ic{width:16px;height:16px}
-@media(prefers-color-scheme:dark){#cats .bd{box-shadow:0 0 0 1.5px var(--sea)}}
-#cats [aria-pressed=true]{background:#fff;border-color:#fff;color:var(--sea);font-weight:700}
-.bar :focus-visible,.kinds :focus-visible{outline-color:#ff8fa8;outline-offset:-3px}
+#cats{flex:none}.cats{display:flex;gap:8px}
+.cats button{display:flex;align-items:center;gap:7px;flex:none;border:1.5px solid var(--edge);border-radius:22px;background:none;color:#fff;padding:0 14px 0 9px;font-size:15px;white-space:nowrap}
+.cats button:first-child{padding:0 16px}
+.cats .bd{width:26px;height:26px;box-shadow:0 0 0 1.5px #fff}.cats .bd .ic{width:16px;height:16px}
+@media(prefers-color-scheme:dark){.cats .bd{box-shadow:0 0 0 1.5px var(--sea)}}
+/* The letters do not get thicker, so the other buttons stay in place while choosing several */
+.cats [aria-pressed=true]{background:#fff;border-color:#fff;color:var(--sea)}
+.bar :focus-visible,.kinds :focus-visible,#mapCats :focus-visible{outline-color:#ff8fa8;outline-offset:-3px}
 /* Small phones: tighter, so part of the next button always shows */
 @media(max-width:380px){.kinds .w,#cats{gap:6px}.kinds .act{padding:0 10px}#cats button:first-child{padding:0 14px}}
 @media(min-width:1000px){.kinds .w{overflow:visible}#cats{flex:1;flex-wrap:wrap}}
@@ -79,7 +80,7 @@ button{touch-action:manipulation}
 #foods{display:flex;flex-wrap:wrap;gap:8px}
 #foods button{border:1.5px solid var(--soft);border-radius:22px;background:var(--bg);padding:0 14px;font-size:15px}
 #foods [aria-pressed=true]{background:var(--sky);border-color:var(--sky);color:#fff}
-@media(min-width:760px){#filters .w{grid-template-columns:repeat(3,minmax(0,1fr))}#filters fieldset,#fDone{grid-column:1/-1}#fDone{justify-self:start}}
+@media(min-width:760px){#filters .w{grid-template-columns:repeat(2,minmax(0,1fr))}#filters fieldset,#fDone{grid-column:1/-1}#fDone{justify-self:start}}
 
 main{padding-bottom:40px}
 #sum{padding:12px 0 10px;display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
@@ -108,7 +109,7 @@ main{padding-bottom:40px}
 .ar{color:var(--soft)}
 .wn{display:block;font-size:15px;color:var(--warn);font-weight:700}
 .m.on{background:var(--tint);box-shadow:-16px 0 var(--tint),16px 0 var(--tint)}.m.on .nm{font-weight:700}
-.det{padding:4px 0 16px 44px}
+.det{padding:4px 0 16px 56px}
 .det p{margin:0 0 10px;font-size:15px;max-width:60ch}
 .br{list-style:none;margin:0 0 12px;padding:0}
 .br li{border-top:1px solid var(--line);padding:10px 0}
@@ -153,8 +154,8 @@ body{overflow-anchor:none;--map:clamp(190px,37vh,340px)}
 #map .leaflet-tooltip-top::before{border-top-color:var(--card)}#map .leaflet-tooltip-bottom::before{border-bottom-color:var(--card)}
 /* Map buttons: each looks 36px high but the area to tap is 44px. They use the card colours, so the pins stand out more */
 .zoom{position:absolute;left:6px;top:6px;display:grid;z-index:1000}
-.zoom button,#xBtn{position:relative;isolation:isolate;width:44px;height:44px;border:0;background:none;color:var(--ink);padding:0;font-size:21px;line-height:1}
-.zoom button::before,#xBtn::before{content:"";position:absolute;inset:4px;z-index:-1;border-radius:8px;background:var(--card);box-shadow:0 0 0 1px var(--line),0 1px 3px #0003}
+.zoom button,#xBtn,#catBtn{position:relative;isolation:isolate;width:44px;height:44px;border:0;background:none;color:var(--ink);padding:0;font-size:21px;line-height:1}
+.zoom button::before,#xBtn::before,#catBtn::before{content:"";position:absolute;inset:4px;z-index:-1;border-radius:8px;background:var(--card);box-shadow:0 0 0 1px var(--line),0 1px 3px #0003}
 .zoom #zi::before{bottom:0;border-radius:8px 8px 0 0}.zoom #zo::before{top:0;border-radius:0 0 8px 8px}
 .zoom #zr{width:52px;font-size:11.5px;line-height:1.15;font-weight:700}
 #xBtn{position:absolute;right:6px;top:6px;display:flex;align-items:center;justify-content:center;gap:7px;z-index:1000;--stroke:2.5}
@@ -162,6 +163,15 @@ body{overflow-anchor:none;--map:clamp(190px,37vh,340px)}
 /* The small map shows only the icon. Its words are still there for screen readers */
 html:not(.full) #xText{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .full #xBtn{width:88px;font-size:12px;font-weight:700;line-height:1.15;text-align:left}.full #xText{width:min-content}
+/* Categories on the expanded map: the button is in the corner with zoom below it. On phones the open panel takes the place of zoom */
+html:not(.full) :is(#catBtn,#mapCats){display:none}
+#catBtn{position:absolute;left:6px;top:6px;z-index:1000;width:auto;padding:0 16px;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700}
+#catBtn .chev{width:8px;height:8px;margin:0;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}#catBtn[aria-expanded=true] .chev{transform:translateY(2px) rotate(225deg)}
+.full .zoom{top:50px}
+#mapCats{position:absolute;left:10px;right:10px;top:54px;z-index:1000;flex-wrap:wrap;max-height:calc(100% - 90px);overflow:auto;overscroll-behavior:contain;padding:12px;border-radius:10px;background:var(--sky);color:#fff;box-shadow:0 3px 16px #0005}
+@media(max-width:999px){#mapCats:not([hidden])~.zoom{visibility:hidden}}
+@media(min-width:1000px){#mapCats{left:64px;right:auto;width:420px}}
+.full #mapMsg{top:auto;bottom:36px;right:50%;transform:translateX(50%);white-space:nowrap}
 /* On phones, zoom and "Whole map" show only on the expanded map. Two fingers zoom the small one */
 @media(max-width:999px){html:not(.full) .zoom{display:none}}
 #mapMsg{position:absolute;right:10px;top:60px;margin:0;padding:7px 11px;border-radius:8px;background:var(--card);font-weight:700;font-size:14px;z-index:1000}
@@ -174,7 +184,8 @@ html:not(.full) #xText{position:absolute;width:1px;height:1px;overflow:hidden;cl
 .logo{flex:none;width:48px;height:48px;margin:-2px 0;padding:2px;border-radius:10px}.logo img{display:block;width:44px;height:44px;border-radius:50%}
 @media(prefers-color-scheme:light){.logo img{mix-blend-mode:multiply}}
 @media(prefers-color-scheme:dark){.logo{background:#fff}}
-/* In the list of pins close together, an icon takes the same width as a logo so the names line up */
+/* In a list, an icon takes the same width as a logo so the names line up. The main list has smaller logos */
+#listPane .logo{width:44px;height:44px;margin:0}#listPane .logo img{width:40px;height:40px}#listPane .m .bd{margin:0 6px}
 #card .rows .logo{margin:0}#card .rows .bd{margin:0 8px}
 #card .hd+.hd{margin-top:6px}
 #card .hint{font-size:13.5px}

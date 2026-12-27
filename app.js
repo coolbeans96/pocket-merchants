@@ -3,7 +3,7 @@
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const UN='Unclear',WAIT=300;
 let DATE='',D=[],ALL=[],cats=[],centres={},places=new Map(),shown=60,open=new Set(),openRows=new Set();
-const S={q:'',cat:'',area:'',food:'',src:'',near:null};
+const S={q:'',cats:new Set(),area:'',food:'',near:null};
 const clean=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’.]/g,'');
 const words=s=>clean(s).split(/[^a-z0-9]+/).filter(Boolean);
 const one=(n,a,b)=>n.toLocaleString('en-GB')+' '+(n===1?a:b);
@@ -45,7 +45,7 @@ function match(skip){
     m._s=0;m._b=m.b||[];
     if(q&&!(m._s=hit(m,q,qs,place)))return false;
     if(skip!=='area'&&S.area){if(!(m.a||[]).includes(S.area))return false;m._b=m._b.filter(b=>b._a.includes(S.area));if(!m._b.length)return false}
-    return(skip==='food'||!S.food||m.f===S.food)&&(!S.src||m.s===S.src)&&(!S.cat||m.c===S.cat)});
+    return(skip==='food'||!S.food||m.f===S.food)&&(!S.cats.size||S.cats.has(m.c))});
 }
 const km=(a,b)=>Math.hypot((a.x-b.x)*110.9,(a.y-b.y)*110.6);
 const dist=d=>d<1?Math.max(10,Math.round(d*100)*10)+' m':d.toFixed(1)+' km';
@@ -58,12 +58,12 @@ const pinsOf=bs=>bs.filter(b=>b.x).map(b=>b._p);
 const hasPin=m=>pinsOf(m.b||[]).length>0;
 /* A filled badge looks like the pin on the map. An outlined one means there is no pin */
 const badge=(m,pin)=>`<span class="bd ${tone(m.c)}${pin?' has':''}">${pic(m.c)}</span>`;
-/* Logos show only on the card: for one merchant, and in the list of pins close together. The logos belong to the businesses.
-   To remove one, delete its picture from the logos folder: the card then shows the category icon again. */
-const logo=m=>m.l?`<span class="logo"><img src="logos/${esc(m.l)}" alt="" width="44" height="44"></span>`:badge(m,true);
+/* Logos show in the list and on the card. The map pins keep the category icons. The logos belong to the businesses.
+   To remove one, delete its picture from the logos folder: the category icon then shows again. */
+const logo=(m,pin)=>m.l?`<span class="logo"><img src="logos/${esc(m.l)}" alt="" width="44" height="44" loading="lazy"></span>`:badge(m,pin);
 function row(m,isOpen,showCat){
   const d=nearest(m),nt=[m.f,m.t].filter(Boolean).join('. '),pin=pinsOf(m._b).length>0;
-  return `<li class="m${isOpen?' on':''}"><button class="open" type="button" data-m="${m._i}" aria-expanded="${!!isOpen}">${badge(m,pin)}<span class="tx"><span class="nm">${esc(m.n)}</span>${showCat?`<span class="ar">${esc(catName(m.c))}</span>`:''}<span class="ar">${esc(areaText(m))}</span>${nt?`<span class="nt">${esc(nt)}</span>`:''}${m.w?`<span class="wn">${esc(m.w)}</span>`:''}</span>${d<Infinity?`<span class="km">${dist(d)}</span>`:pin?'':`<span class="no">${hasPin(m)?'No pin here':'No pin'}</span>`}</button>${isOpen?detail(m):''}</li>`;
+  return `<li class="m${isOpen?' on':''}"><button class="open" type="button" data-m="${m._i}" aria-expanded="${!!isOpen}">${logo(m,pin)}<span class="tx"><span class="nm">${esc(m.n)}</span>${showCat?`<span class="ar">${esc(catName(m.c))}</span>`:''}<span class="ar">${esc(areaText(m))}</span>${nt?`<span class="nt">${esc(nt)}</span>`:''}${m.w?`<span class="wn">${esc(m.w)}</span>`:''}</span>${d<Infinity?`<span class="km">${dist(d)}</span>`:pin?'':`<span class="no">${hasPin(m)?'No pin here':'No pin'}</span>`}</button>${isOpen?detail(m):''}</li>`;
 }
 function branch(m,b,i){
   const at=[b.b,b.a].filter(x=>x&&x!==b.n).join(', '),sr=esc(m.n+', '+b.n);
@@ -74,9 +74,9 @@ function detail(m){
   if(S.near)bs.sort((a,b)=>(a[0].x?km(a[0],S.near):1e9)-(b[0].x?km(b[0],S.near):1e9));
   const none=`<p>${m.z?'No open branch found.':'No location listed. It may sell online, from home or at events.'} Check the Pocket app before you go.</p>`;
   const show=hasPin(m)?`<div class="go toMap"><button type="button" data-show="${m._i}">Show on map</button></div>`:'';
-  return `<div class="det">${bs.length?`<p>Branches found online. Check the Pocket app before you go.</p>${show}<ul class="br">${bs.map(x=>`<li>${branch(m,...x)}</li>`).join('')}</ul>`:none}${m.c===UN?'':`<p class="hint">How the category was decided: ${esc(m.s)}</p>`}</div>`;
+  return `<div class="det">${bs.length?`<p>Branches found online. Check the Pocket app before you go.</p>${show}<ul class="br">${bs.map(x=>`<li>${branch(m,...x)}</li>`).join('')}</ul>`:none}</div>`;
 }
-const filtered=()=>S.q.trim()||S.cat||S.area||S.food||S.src;
+const filtered=()=>S.q.trim()||S.cats.size>0||S.area||S.food;
 let res=[];
 function draw(){
   const f=filtered(),g=[];
@@ -89,9 +89,9 @@ function draw(){
     `${pin.toLocaleString('en-GB')} ${pin===1?'has a pin':'have pins'} on the map. ${no.toLocaleString('en-GB')} ${no===1?'has no pin and is':'have no pin and are'} only in this list.`;
   $('gaps').innerHTML=g.map(t=>`<p class="hint">${t}</p>`).join('');
   $('clear').hidden=!(f||S.near);
-  const n=[S.area,S.food,S.src,S.near&&!S.near.me].filter(Boolean).length;$('fBtn').textContent=n?`Filters (${n})`:'Filters';
+  const n=[S.area,S.food,S.near&&!S.near.me].filter(Boolean).length;$('fBtn').textContent=n?`Filters (${n})`:'Filters';
   $('nearBtn').setAttribute('aria-pressed',!!S.near?.me);
-  if(!res.length)$('listPane').innerHTML=`<div class="empty"><h2>Not in this list</h2><p>Nothing here matches${S.q.trim()?` "${esc(S.q.trim())}"`:' those filters'}${S.cat?` in ${esc(shortName(S.cat))}`:''}. The list is dated ${esc(DATE)}, so check the Pocket app to be sure.</p></div>`;
+  if(!res.length)$('listPane').innerHTML=`<div class="empty"><h2>Not in this list</h2><p>Nothing here matches${S.q.trim()?` "${esc(S.q.trim())}"`:' those filters'}${S.cats.size>2?` in the ${S.cats.size} chosen categories`:S.cats.size?` in ${esc([...S.cats].map(shortName).join(' or '))}`:''}. The list is dated ${esc(DATE)}, so check the Pocket app to be sure.</p></div>`;
   else if(S.near){
     const a=res.map(m=>[nearest(m),m]).sort((x,y)=>x[0]===y[0]?0:x[0]-y[0]);
     $('listPane').innerHTML=`<ul class="rows">${a.slice(0,shown).map(x=>row(x[1],openRows.has(x[1]._i),true)).join('')}</ul>${a.length>shown?'<button class="plain more" id="moreBtn" type="button">Show more</button>':''}`;
@@ -128,7 +128,7 @@ function startMap(){
   for(const p of ALL){p.k=L.marker([p.b.y,p.b.x],{title:pinName(p),alt:pinName(p),icon:pinIcon(p)});p.k.p=p;p.k.on('keypress',e=>{if(e.originalEvent.key==='Enter')tapPin(p)})}
   /* Pins are a little smaller until streets are readable, so fewer of them overlap */
   map.on('zoomend',()=>$('map').classList.toggle('far',map.getZoom()<16));
-  map.on('click',closeCard);
+  map.on('click',()=>{closeCard();pickCats(false)});
   home(false);
 }
 const bounds=l=>L.latLngBounds(l.map(p=>p.b?[p.b.y,p.b.x]:[p.y,p.x]));
@@ -224,7 +224,7 @@ function sizeMap(on){
   const y=scrollY,still=after===viewNow();
   full=on;document.documentElement.classList.toggle('full',on);$('xText').textContent=$('xBtn').title=on?'Small map':'Expand map';
   for(const x of document.querySelectorAll('body>:not(main,script),#listCol'))x.inert=on;
-  scrollTo(0,y);map.invalidateSize({animate:false});if(still)after=viewNow();
+  pickCats(false);scrollTo(0,y);map.invalidateSize({animate:false});if(still)after=viewNow();
   if(depth&&!$('card').hidden){if(!on)map.panInside(cards[depth-1][0].k.getLatLng(),{padding:[40,40],animate:false});setHot(cards[depth-1]);placeCard()}
 }
 function expand(on){
@@ -233,6 +233,9 @@ function expand(on){
   sizeMap(on);on?push():goBack();
 }
 $('xBtn').onclick=()=>expand(!full);
+/* The page's category buttons are behind the full map, so it has its own. They stay open while choosing, and close for a card */
+function pickCats(o){toggle('catBtn','mapCats',o)}
+$('catBtn').onclick=()=>pickCats($('mapCats').hidden);
 /* Pins that cover each other open a list to choose from */
 function tapPin(p){
   const at=q=>map.latLngToLayerPoint(q.k.getLatLng()),o=at(p);
@@ -244,11 +247,12 @@ function drawCard(){
   const c=$('card'),ps=depth?cards[depth-1]:null,had=c.contains(document.activeElement);
   document.body.classList.toggle('carded',!!ps);c.hidden=!ps;setHot(ps||[]);
   if(!ps){c.innerHTML='';if(had)$('map').focus({preventScroll:true});return}
+  pickCats(false);
   const close=`<button class="close" type="button" data-close>${X}<span>Close</span></button>`;
-  if(ps.length>1)c.innerHTML=`<div class="hd"><h2 id="cardName">${ps.length} pins here</h2>${close}</div><ul class="rows">${ps.map((p,i)=>`<li class="m"><button class="open" type="button" data-pick="${i}">${logo(p.m)}<span class="tx"><span class="nm">${esc(p.m.n)}</span><span class="ar">${esc([shortName(p.m.c),p.b.n==='Branch'?'':p.b.n].filter(Boolean).join(', '))}</span></span></button></li>`).join('')}</ul>`;
+  if(ps.length>1)c.innerHTML=`<div class="hd"><h2 id="cardName">${ps.length} pins here</h2>${close}</div><ul class="rows">${ps.map((p,i)=>`<li class="m"><button class="open" type="button" data-pick="${i}">${logo(p.m,true)}<span class="tx"><span class="nm">${esc(p.m.n)}</span><span class="ar">${esc([shortName(p.m.c),p.b.n==='Branch'?'':p.b.n].filter(Boolean).join(', '))}</span></span></button></li>`).join('')}</ul>`;
   else{
     const {m,b,i}=ps[0],more=(m.b||[]).length-1,nt=[m.f,m.t].filter(Boolean).join('. ');
-    c.innerHTML=`${depth>1?`<div class="hd"><button class="back" type="button" data-back>${BACK}Back to ${cards[0].length} pins</button>${close}</div>`:''}<div class="hd">${logo(m)}<div class="tx"><h2 id="cardName">${esc(m.n)}</h2><span class="ar">${esc(catName(m.c))}</span></div>${depth>1?'':close}</div>${nt?`<p class="nt">${esc(nt)}</p>`:''}${m.w?`<p class="wn">${esc(m.w)}</p>`:''}<div class="br"><div>${branch(m,b,i)}</div></div>${more?`<button class="rest" type="button" data-rest aria-expanded="false"><i class="chev"></i>${one(more,'other branch','other branches')}</button><ul class="br" hidden>${m.b.map((b,j)=>j===i?'':`<li>${branch(m,b,j)}</li>`).join('')}</ul>`:''}<p class="hint">Found online. Check the Pocket app before you go.</p>`;
+    c.innerHTML=`${depth>1?`<div class="hd"><button class="back" type="button" data-back>${BACK}Back to ${cards[0].length} pins</button>${close}</div>`:''}<div class="hd">${logo(m,true)}<div class="tx"><h2 id="cardName">${esc(m.n)}</h2><span class="ar">${esc(catName(m.c))}</span></div>${depth>1?'':close}</div>${nt?`<p class="nt">${esc(nt)}</p>`:''}${m.w?`<p class="wn">${esc(m.w)}</p>`:''}<div class="br"><div>${branch(m,b,i)}</div></div>${more?`<button class="rest" type="button" data-rest aria-expanded="false"><i class="chev"></i>${one(more,'other branch','other branches')}</button><ul class="br" hidden>${m.b.map((b,j)=>j===i?'':`<li>${branch(m,b,j)}</li>`).join('')}</ul>`:''}<p class="hint">Found online. Check the Pocket app before you go.</p>`;
   }
   c.querySelectorAll('.logo img').forEach(x=>{const row=x.closest('[data-pick]'),m=ps[row?+row.dataset.pick:0].m;x.onerror=()=>x.parentNode.outerHTML=badge(m,true)});
   c.scrollTop=0;placeCard();
@@ -266,7 +270,7 @@ $('card').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.
   else if(d.pick!=null)openCard([cards[depth-1][+d.pick]],true);
   else if(d.rest!=null){const o=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',o);b.nextElementSibling.hidden=!o}
 };
-addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(depth)closeCard();else expand(false)});
+addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('mapCats').hidden){pickCats(false);$('catBtn').focus()}else if(depth)closeCard();else expand(false)});
 
 /* Header picture: every pin as a light, title over the sea ----------------- */
 function lights(){const el=$('lights'),w=el.clientWidth,h=el.clientHeight;if(!w||!ALL.length)return;const x0=114.17,y1=5.045,edge=Math.max(17,(w-1240)/2+17),k=Math.min((w-34)/.95,(h-18)/.5),left=w-edge-.95*k,top=9;
@@ -297,7 +301,9 @@ $('rulesClose').onclick=()=>{toggle('rulesBtn','rules',false);$('rulesBtn').focu
 $('fBtn').onclick=()=>filtersOpen($('filters').hidden);
 $('fDone').onclick=()=>{filtersOpen(false);top0();$('fBtn').focus({preventScroll:true})};
 $('mapBtn').onclick=()=>showMap(document.body.classList.contains('nomap'));
-$('cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=b.dataset.k;S.cat=S.cat===c?'':c;sync();change(true)};
+/* Several categories can be on at once. "All" turns them off */
+const catRows=[$('cats'),$('mapCats')];
+for(const el of catRows)el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=b.dataset.k;if(!c)S.cats.clear();else if(!S.cats.delete(c))S.cats.add(c);sync();change(true)};
 /* The category row fades on a side only while there are more buttons that way */
 const strip=document.querySelector('.kinds .w');
 function fadeRow(){const x=strip.scrollLeft,end=strip.scrollWidth-strip.clientWidth;strip.classList.toggle('more-l',x>2);strip.classList.toggle('more-r',x<end-2)}
@@ -308,16 +314,16 @@ $('q').oninput=e=>{S.q=e.target.value;$('qx').hidden=!S.q;clearTimeout(timer);ti
 $('q').onkeydown=e=>{if(e.key==='Enter'){change();e.target.blur()}};
 $('qx').onclick=()=>{S.q='';sync();change();$('q').focus({preventScroll:true})};
 $('fArea').onchange=e=>{S.area=e.target.value;change()};
-$('fSrc').onchange=e=>{S.src=e.target.value;change()};
 const nearArea=v=>{S.near=centres[v]?{x:centres[v].x,y:centres[v].y,label:v}:null;sync();change()};
 $('fNear').onchange=e=>nearArea(e.target.value);
 $('nArea').onchange=e=>{if(e.target.value){$('nearBox').hidden=true;nearArea(e.target.value)}};
 $('foods').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.food=S.food===b.dataset.f?'':b.dataset.f;sync();change()};
-$('clear').onclick=()=>{Object.assign(S,{q:'',cat:'',area:'',food:'',src:'',near:null});sync();change()};
-function sync(){$('q').value=S.q;$('qx').hidden=!S.q;$('fArea').value=S.area;$('fSrc').value=S.src;const s=$('fNear');[...s.options].forEach(o=>o.dataset.shop&&o.remove());
+$('clear').onclick=()=>{Object.assign(S,{q:'',cats:new Set(),area:'',food:'',near:null});sync();change()};
+function sync(){$('q').value=S.q;$('qx').hidden=!S.q;$('fArea').value=S.area;const s=$('fNear');[...s.options].forEach(o=>o.dataset.shop&&o.remove());
   if(S.near&&!centres[S.near.label]){const o=new Option(S.near.me?'My location':S.near.label,'shop',true,true);o.dataset.shop=1;s.add(o,1)}s.value=S.near?(centres[S.near.label]?S.near.label:'shop'):'';$('nArea').value='';
   for(const b of $('foods').children)b.setAttribute('aria-pressed',b.dataset.f===S.food);
-  for(const b of $('cats').children)b.setAttribute('aria-pressed',b.dataset.k===S.cat)}
+  for(const el of catRows)for(const b of el.children)b.setAttribute('aria-pressed',b.dataset.k?S.cats.has(b.dataset.k):!S.cats.size);
+  $('catText').textContent=S.cats.size?`Categories (${S.cats.size})`:'Categories'}
 
 /* Near me: asks only on tap. The position is kept in memory and nowhere else */
 let asking=false;
@@ -335,6 +341,8 @@ $('nearBtn').onclick=()=>{
   e=>{done();noLocation(e.code===1?'Location is turned off for this site. Choose an area instead.':'Your location could not be found. Choose an area instead.')},
   {timeout:12000,maximumAge:60000});
 };
+/* A logo that does not load becomes the category icon. Error events do not bubble, so this listens on the way down */
+$('listPane').addEventListener('error',e=>{const b=e.target.closest('.logo')?.closest('[data-m]');if(b){const m=D[+b.dataset.m];e.target.parentNode.outerHTML=badge(m,pinsOf(m._b).length>0)}},true);
 document.querySelector('main').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.c!=null){const i=+b.dataset.c,k=filtered()?'x'+i:i,y=b.getBoundingClientRect().top;open.has(k)?open.delete(k):open.add(k);draw();
     /* The name stays where it was tapped, even when a long list above it closes */
@@ -351,9 +359,9 @@ async function start(){
   catch(e){$('count').textContent='The list did not load';$('listPane').innerHTML='<div class="empty"><p>Check your connection, then reload the page.</p></div>';return}
   $('date').textContent=', '+DATE;
   D.sort((a,b)=>a.n.localeCompare(b.n,'en',{sensitivity:'base',numeric:true}));
-  const at={},ac={},fc={},cc={},sc={};
+  const at={},ac={},fc={},cc={};
   const place=(name,b,area)=>{const k=placeKey(name);let p=places.get(k);if(!p)places.set(k,p=new Set());if(area||!p.name){p.name=name;p.area=p.area||area}p.add(b)};
-  D.forEach((m,i)=>{m._i=i;cc[m.c]=(cc[m.c]||0)+1;sc[m.s]=(sc[m.s]||0)+1;if(m.f)fc[m.f]=(fc[m.f]||0)+1;(m.a||[]).forEach(a=>ac[a]=(ac[a]||0)+1);
+  D.forEach((m,i)=>{m._i=i;cc[m.c]=(cc[m.c]||0)+1;if(m.f)fc[m.f]=(fc[m.f]||0)+1;(m.a||[]).forEach(a=>ac[a]=(ac[a]||0)+1);
     m._n=words(m.n);m._t=[m.f,m.t].filter(Boolean).map(words);m._b=m.b||[];
     (m.b||[]).forEach((b,j)=>{b._a=(b.a||'').split(', ').filter(Boolean);b._w=[b.n,b.b,...b._a].filter(Boolean).map(words);
       if(b.b)place(b.b,b,false);b._a.forEach(a=>place(a,b,true));
@@ -365,8 +373,7 @@ async function start(){
   $('fArea').innerHTML=opt('','All areas')+az(ac).map(a=>opt(a,`${a} (${ac[a]})`)).join('');
   $('fNear').innerHTML=opt('','Off')+az(centres).map(a=>opt(a,a)).join('');
   $('nArea').innerHTML=opt('','Choose an area')+az(centres).map(a=>opt(a,a)).join('');
-  $('fSrc').innerHTML=opt('','Any')+Object.keys(sc).sort((a,b)=>sc[b]-sc[a]).map(s=>opt(s,`${s} (${sc[s]})`)).join('');
-  $('cats').innerHTML=`<button type="button" data-k="">All</button>`+cats.map(c=>`<button type="button" data-k="${esc(c)}"><span class="bd has ${tone(c)}">${pic(c)}</span>${esc(shortName(c))}</button>`).join('');
+  for(const el of catRows)el.innerHTML=`<button type="button" data-k="">All</button>`+cats.map(c=>`<button type="button" data-k="${esc(c)}"><span class="bd has ${tone(c)}">${pic(c)}</span>${esc(shortName(c))}</button>`).join('');
   $('foods').innerHTML=Object.keys(fc).filter(f=>fc[f]>2).sort((a,b)=>fc[b]-fc[a]||a.localeCompare(b)).map(f=>`<button type="button" aria-pressed="false" data-f="${esc(f)}">${esc(f)} ${fc[f]}</button>`).join('');
   S.q=$('q').value;sync();lights();draw();drawMap();
 }
