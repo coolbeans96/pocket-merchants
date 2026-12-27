@@ -194,21 +194,45 @@ $('zi').onclick=()=>map?.zoomIn();$('zo').onclick=()=>map?.zoomOut();$('zr').onc
 new ResizeObserver(()=>{if(!D.length||!mapVisible())return;if(stale)drawMap();else map?.invalidateSize({animate:false})}).observe($('mapbox'));
 
 /* Merchant card ------------------------------------------------------------ */
-/* cards holds what is open: one merchant, or a list of overlapping merchants and then the one chosen.
-   Each step is also a step in the browser's history, so the phone's Back button closes it. */
-let cards=[],depth=0,skip=0,next=null,skipTimer=0;
+/* cards holds what is open: one merchant, or a list of overlapping merchants and then the one chosen. full: the map fills the window.
+   Each of these is also a step in the browser's history, so the phone's Back button undoes it: first the card, then the full map.
+   at: the step the browser is on. PAGE marks steps made since the page was loaded; older ones do nothing. */
+let cards=[],depth=0,full=false,at=0,skip=0,next=null,skipTimer=0;
+const PAGE=Date.now(),steps=()=>depth+full;
+const push=()=>history.pushState({page:PAGE,step:++at,full},'');
 const settle=()=>{clearTimeout(skipTimer);skip=0;const f=next;next=null;f?.()};
-function goBack(n){skip=1;clearTimeout(skipTimer);skipTimer=setTimeout(settle,600);history.go(-n)}
+/* After something closes, take its steps out of the history */
+function goBack(){const n=at-steps();if(n<1)return;at-=n;skip=1;clearTimeout(skipTimer);skipTimer=setTimeout(settle,600);history.go(-n)}
 function openCard(ps,deeper){
   if(skip){next=()=>openCard(ps,deeper);return}
   before=null;
-  if(deeper||!depth){cards=[...cards.slice(0,depth),ps];depth++;history.pushState({card:depth},'')}
-  else{cards=[ps];if(depth>1){const n=depth-1;depth=1;goBack(n)}}
+  if(deeper||!depth){cards=[...cards.slice(0,depth),ps];depth++;push()}
+  else{cards=[ps];depth=1;goBack()}
   drawCard();
 }
-function closeCard(){if(!depth)return;const n=depth;depth=0;drawCard();goBack(n)}
-addEventListener('popstate',e=>{if(skip)return settle();depth=mapVisible()?Math.min(e.state?.card||0,cards.length):0;drawCard()});
-history.scrollRestoration='manual';if(history.state?.card)history.replaceState(null,'');
+function closeCard(){if(!depth)return;depth=0;drawCard();goBack()}
+addEventListener('popstate',e=>{
+  if(skip)return settle();
+  const s=e.state?.page===PAGE?e.state:{step:0},big=s.step>at?full||s.full:full&&s.step>0,was=depth;
+  at=s.step;depth=mapVisible()?Math.min(Math.max(0,at-big),cards.length):0;
+  sizeMap(big);if(depth!==was)drawCard();goBack();
+});
+history.scrollRestoration='manual';if(history.state)history.replaceState(null,'');
+/* Expand map: the map keeps its middle and zoom, and the page behind it stays where it was */
+function sizeMap(on){
+  if(on===full||!map)return;
+  const y=scrollY,still=after===viewNow();
+  full=on;document.documentElement.classList.toggle('full',on);$('xText').textContent=on?'Small map':'Expand map';
+  for(const x of document.querySelectorAll('body>:not(main,script),#listCol'))x.inert=on;
+  scrollTo(0,y);map.invalidateSize({animate:false});if(still)after=viewNow();
+  if(depth&&!$('card').hidden){if(!on)map.panInside(cards[depth-1][0].k.getLatLng(),{padding:[40,40],animate:false});setHot(cards[depth-1]);placeCard()}
+}
+function expand(on){
+  if(skip){next=()=>expand(on);return}
+  if(on===full||!map)return;
+  sizeMap(on);on?push():goBack();
+}
+$('xBtn').onclick=()=>expand(!full);
 /* Pins that cover each other open a list to choose from */
 function tapPin(p){
   const at=q=>map.latLngToLayerPoint(q.k.getLatLng()),o=at(p);
@@ -227,12 +251,14 @@ function drawCard(){
     c.innerHTML=`${depth>1?`<div class="hd"><button class="back" type="button" data-back>${BACK}Back to ${cards[0].length} pins</button>${close}</div>`:''}<div class="hd">${logo(m)}<div class="tx"><h2 id="cardName">${esc(m.n)}</h2><span class="ar">${esc(catName(m.c))}</span></div>${depth>1?'':close}</div>${nt?`<p class="nt">${esc(nt)}</p>`:''}${m.w?`<p class="wn">${esc(m.w)}</p>`:''}<div class="br"><div>${branch(m,b,i)}</div></div>${more?`<button class="rest" type="button" data-rest aria-expanded="false"><i class="chev"></i>${one(more,'other branch','other branches')}</button><ul class="br" hidden>${m.b.map((b,j)=>j===i?'':`<li>${branch(m,b,j)}</li>`).join('')}</ul>`:''}<p class="hint">Found online. Check the Pocket app before you go.</p>`;
   }
   c.querySelectorAll('.logo img').forEach(x=>{const row=x.closest('[data-pick]'),m=ps[row?+row.dataset.pick:0].m;x.onerror=()=>x.parentNode.outerHTML=badge(m,true)});
-  c.scrollTop=0;
-  /* Keep the pin visible: beside the map the card moves to the other half, on phones only the page header scrolls away */
-  const y=map.latLngToContainerPoint(ps[0].k.getLatLng()).y,r=$('mapbox').getBoundingClientRect();
-  c.classList.toggle('up',y>r.height/2);c.style.maxHeight=wide.matches?(y>r.height/2?y-12:r.height-y-30)-26+'px':'';
-  if(!wide.matches){const over=r.top+y+26-c.getBoundingClientRect().top;if(over>0&&r.top>barBox().offsetHeight)scrollBy(0,Math.min(over,r.top-barBox().offsetHeight))}
+  c.scrollTop=0;placeCard();
   c.focus({preventScroll:true});
+}
+/* Keep the pin visible: beside the map the card moves to the other half. On phones only the page header scrolls away, or the full map moves up */
+function placeCard(){
+  const c=$('card'),ps=cards[depth-1],y=map.latLngToContainerPoint(ps[0].k.getLatLng()).y,r=$('mapbox').getBoundingClientRect();
+  c.classList.toggle('up',y>r.height/2);c.style.maxHeight=wide.matches?(y>r.height/2?y-12:r.height-y-30)-26+'px':'';
+  if(!wide.matches){const over=r.top+y+26-c.getBoundingClientRect().top;if(full){if(over>0)map.panBy([0,over+8],{animate:!calm})}else if(over>0&&r.top>barBox().offsetHeight)scrollBy(0,Math.min(over,r.top-barBox().offsetHeight))}
 }
 $('card').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.close!=null)closeCard();
@@ -240,7 +266,7 @@ $('card').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.
   else if(d.pick!=null)openCard([cards[depth-1][+d.pick]],true);
   else if(d.rest!=null){const o=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',o);b.nextElementSibling.hidden=!o}
 };
-addEventListener('keydown',e=>{if(e.key==='Escape'&&depth)closeCard()});
+addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(depth)closeCard();else expand(false)});
 
 /* Header picture: every pin as a light, title over the sea ----------------- */
 function lights(){const el=$('lights'),w=el.clientWidth,h=el.clientHeight;if(!w||!ALL.length)return;const x0=114.17,y1=5.045,edge=Math.max(17,(w-1240)/2+17),k=Math.min((w-34)/.95,(h-18)/.5),left=w-edge-.95*k,top=9;
@@ -316,7 +342,7 @@ document.querySelector('main').addEventListener('click',e=>{const b=e.target.clo
   else if(b.dataset.m!=null){const m=D[+b.dataset.m],o=b.getAttribute('aria-expanded')!=='true',li=b.closest('.m');b.setAttribute('aria-expanded',o);li.classList.toggle('on',o);
     if(o){li.insertAdjacentHTML('beforeend',detail(m));openRows.add(m._i);showRow(m)}else{li.querySelector('.det')?.remove();openRows.delete(m._i);hideRow(m)}}
   else if(b.dataset.show!=null){showMap(true);showRow(D[+b.dataset.show]);const r=$('mapbox').getBoundingClientRect(),h=barBox().offsetHeight;if(r.top<h-5||r.bottom>innerHeight)scrollBy(0,r.top-h)}
-  else if(b.dataset.near){const [i,j]=b.dataset.near.split(',').map(Number),m=D[i],p=m.b[j];Object.assign(S,{q:'',near:{x:p.x,y:p.y,label:m.n+(p.n&&p.n!=='Branch'?', '+p.n:'')}});sync();change()}
+  else if(b.dataset.near){if(full){depth=0;drawCard();expand(false)}const [i,j]=b.dataset.near.split(',').map(Number),m=D[i],p=m.b[j];Object.assign(S,{q:'',near:{x:p.x,y:p.y,label:m.n+(p.n&&p.n!=='Branch'?', '+p.n:'')}});sync();change()}
   else if(b.id==='moreBtn'){shown+=60;draw()}});
 
 /* Start ------------------------------------------------------------------- */
