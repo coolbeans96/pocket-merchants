@@ -58,12 +58,12 @@ const pinsOf=bs=>bs.filter(b=>b.x).map(b=>b._p);
 const hasPin=m=>pinsOf(m.b||[]).length>0;
 /* A filled badge looks like the pin on the map. An outlined one means there is no pin */
 const badge=(m,pin)=>`<span class="bd ${tone(m.c)}${pin?' has':''}">${pic(m.c)}</span>`;
-/* Logos show only on the card: for one merchant, and in the list of pins close together. The logos belong to the businesses.
-   To remove one, delete its picture from the logos folder: the card then shows the category icon again. */
-const logo=m=>m.l?`<span class="logo"><img src="logos/${esc(m.l)}" alt="" width="44" height="44"></span>`:badge(m,true);
+/* Logos show in the list and on the card. The map pins keep the category icons. The logos belong to the businesses.
+   To remove one, delete its picture from the logos folder: the category icon then shows again. */
+const logo=(m,pin)=>m.l?`<span class="logo"><img src="logos/${esc(m.l)}" alt="" width="44" height="44" loading="lazy"></span>`:badge(m,pin);
 function row(m,isOpen,showCat){
   const d=nearest(m),nt=[m.f,m.t].filter(Boolean).join('. '),pin=pinsOf(m._b).length>0;
-  return `<li class="m${isOpen?' on':''}"><button class="open" type="button" data-m="${m._i}" aria-expanded="${!!isOpen}">${badge(m,pin)}<span class="tx"><span class="nm">${esc(m.n)}</span>${showCat?`<span class="ar">${esc(catName(m.c))}</span>`:''}<span class="ar">${esc(areaText(m))}</span>${nt?`<span class="nt">${esc(nt)}</span>`:''}${m.w?`<span class="wn">${esc(m.w)}</span>`:''}</span>${d<Infinity?`<span class="km">${dist(d)}</span>`:pin?'':`<span class="no">${hasPin(m)?'No pin here':'No pin'}</span>`}</button>${isOpen?detail(m):''}</li>`;
+  return `<li class="m${isOpen?' on':''}"><button class="open" type="button" data-m="${m._i}" aria-expanded="${!!isOpen}">${logo(m,pin)}<span class="tx"><span class="nm">${esc(m.n)}</span>${showCat?`<span class="ar">${esc(catName(m.c))}</span>`:''}<span class="ar">${esc(areaText(m))}</span>${nt?`<span class="nt">${esc(nt)}</span>`:''}${m.w?`<span class="wn">${esc(m.w)}</span>`:''}</span>${d<Infinity?`<span class="km">${dist(d)}</span>`:pin?'':`<span class="no">${hasPin(m)?'No pin here':'No pin'}</span>`}</button>${isOpen?detail(m):''}</li>`;
 }
 function branch(m,b,i){
   const at=[b.b,b.a].filter(x=>x&&x!==b.n).join(', '),sr=esc(m.n+', '+b.n);
@@ -245,10 +245,10 @@ function drawCard(){
   document.body.classList.toggle('carded',!!ps);c.hidden=!ps;setHot(ps||[]);
   if(!ps){c.innerHTML='';if(had)$('map').focus({preventScroll:true});return}
   const close=`<button class="close" type="button" data-close>${X}<span>Close</span></button>`;
-  if(ps.length>1)c.innerHTML=`<div class="hd"><h2 id="cardName">${ps.length} pins here</h2>${close}</div><ul class="rows">${ps.map((p,i)=>`<li class="m"><button class="open" type="button" data-pick="${i}">${logo(p.m)}<span class="tx"><span class="nm">${esc(p.m.n)}</span><span class="ar">${esc([shortName(p.m.c),p.b.n==='Branch'?'':p.b.n].filter(Boolean).join(', '))}</span></span></button></li>`).join('')}</ul>`;
+  if(ps.length>1)c.innerHTML=`<div class="hd"><h2 id="cardName">${ps.length} pins here</h2>${close}</div><ul class="rows">${ps.map((p,i)=>`<li class="m"><button class="open" type="button" data-pick="${i}">${logo(p.m,true)}<span class="tx"><span class="nm">${esc(p.m.n)}</span><span class="ar">${esc([shortName(p.m.c),p.b.n==='Branch'?'':p.b.n].filter(Boolean).join(', '))}</span></span></button></li>`).join('')}</ul>`;
   else{
     const {m,b,i}=ps[0],more=(m.b||[]).length-1,nt=[m.f,m.t].filter(Boolean).join('. ');
-    c.innerHTML=`${depth>1?`<div class="hd"><button class="back" type="button" data-back>${BACK}Back to ${cards[0].length} pins</button>${close}</div>`:''}<div class="hd">${logo(m)}<div class="tx"><h2 id="cardName">${esc(m.n)}</h2><span class="ar">${esc(catName(m.c))}</span></div>${depth>1?'':close}</div>${nt?`<p class="nt">${esc(nt)}</p>`:''}${m.w?`<p class="wn">${esc(m.w)}</p>`:''}<div class="br"><div>${branch(m,b,i)}</div></div>${more?`<button class="rest" type="button" data-rest aria-expanded="false"><i class="chev"></i>${one(more,'other branch','other branches')}</button><ul class="br" hidden>${m.b.map((b,j)=>j===i?'':`<li>${branch(m,b,j)}</li>`).join('')}</ul>`:''}<p class="hint">Found online. Check the Pocket app before you go.</p>`;
+    c.innerHTML=`${depth>1?`<div class="hd"><button class="back" type="button" data-back>${BACK}Back to ${cards[0].length} pins</button>${close}</div>`:''}<div class="hd">${logo(m,true)}<div class="tx"><h2 id="cardName">${esc(m.n)}</h2><span class="ar">${esc(catName(m.c))}</span></div>${depth>1?'':close}</div>${nt?`<p class="nt">${esc(nt)}</p>`:''}${m.w?`<p class="wn">${esc(m.w)}</p>`:''}<div class="br"><div>${branch(m,b,i)}</div></div>${more?`<button class="rest" type="button" data-rest aria-expanded="false"><i class="chev"></i>${one(more,'other branch','other branches')}</button><ul class="br" hidden>${m.b.map((b,j)=>j===i?'':`<li>${branch(m,b,j)}</li>`).join('')}</ul>`:''}<p class="hint">Found online. Check the Pocket app before you go.</p>`;
   }
   c.querySelectorAll('.logo img').forEach(x=>{const row=x.closest('[data-pick]'),m=ps[row?+row.dataset.pick:0].m;x.onerror=()=>x.parentNode.outerHTML=badge(m,true)});
   c.scrollTop=0;placeCard();
@@ -335,6 +335,8 @@ $('nearBtn').onclick=()=>{
   e=>{done();noLocation(e.code===1?'Location is turned off for this site. Choose an area instead.':'Your location could not be found. Choose an area instead.')},
   {timeout:12000,maximumAge:60000});
 };
+/* A logo that does not load becomes the category icon. Error events do not bubble, so this listens on the way down */
+$('listPane').addEventListener('error',e=>{const b=e.target.closest('.logo')?.closest('[data-m]');if(b){const m=D[+b.dataset.m];e.target.parentNode.outerHTML=badge(m,pinsOf(m._b).length>0)}},true);
 document.querySelector('main').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.c!=null){const i=+b.dataset.c,k=filtered()?'x'+i:i,y=b.getBoundingClientRect().top;open.has(k)?open.delete(k):open.add(k);draw();
     /* The name stays where it was tapped, even when a long list above it closes */
