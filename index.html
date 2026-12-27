@@ -14,10 +14,10 @@
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="style.css">
 </head>
-<body data-view="list">
+<body>
 <header class="hero"><svg id="lights" aria-hidden="true"></svg><div class="w">
 <h1>Pocket merchants</h1>
-<p>Places in Brunei that accept Pocket<br>Unofficial<span id="date"></span></p>
+<p>Places in Brunei that accept Pocket<br>Unofficial list<span id="date"></span></p>
 <button id="rulesBtn" type="button" aria-expanded="false" aria-controls="rules">Promo rules</button>
 </div></header>
 <section id="rules" hidden aria-labelledby="rh"><div class="w">
@@ -30,8 +30,9 @@
 </div></section>
 <div class="bar"><div class="w">
 <div class="find" role="search"><label class="sr" for="q">Search by name, area or food</label><input id="q" type="search" placeholder="Name, area or food" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button id="qx" type="button" aria-label="Clear search" hidden>&times;</button></div>
-<div class="acts"><div class="seg" role="group" aria-label="View"><button id="vList" type="button" aria-pressed="true">List</button><button id="vMap" type="button" aria-pressed="false">Map</button></div><button id="nearBtn" class="act" type="button" aria-pressed="false">Near me</button><button id="fBtn" class="act" type="button" aria-expanded="false" aria-controls="filters">Filters</button></div>
+<button id="mapBtn" class="act" type="button" aria-expanded="true" aria-controls="mapPane">Hide map</button>
 </div></div>
+<div class="kinds"><div class="w"><button id="nearBtn" class="act" type="button" aria-pressed="false">Near me</button><button id="fBtn" class="act" type="button" aria-expanded="false" aria-controls="filters">Filters</button><div id="cats" role="group" aria-label="Category"></div></div></div>
 <section id="nearBox" class="sheet" hidden aria-label="Choose an area"><div class="w">
 <div><p id="nearMsg" role="status"></p><label for="nArea">Sort by distance from</label><select id="nArea"></select></div>
 </div></section>
@@ -43,16 +44,16 @@
 <button class="plain" id="fDone" type="button">Show results</button>
 </div></section>
 <main class="w">
-<div id="sum"><div><p id="count" aria-live="polite">Loading merchants</p><div id="gaps"></div></div><button class="plain" id="clear" type="button" hidden>Clear all</button></div>
 <noscript><p>Turn on JavaScript to see the list and map.</p></noscript>
 <div id="panes">
-<div id="listPane"></div>
 <section id="mapPane" aria-label="Map">
-<p id="mapNote" aria-live="polite"></p>
-<div id="mapbox"><div id="map"></div><div class="zoom"><button id="zi" type="button" aria-label="Zoom in">+</button><button id="zo" type="button" aria-label="Zoom out">&minus;</button><button id="zr" type="button" aria-label="Show all of Brunei">All</button></div><p id="twoFingers" aria-hidden="true">Use two fingers to move the map</p></div>
+<div id="mapbox"><div id="map"></div><div class="zoom"><button id="zi" type="button" aria-label="Zoom in">+</button><button id="zo" type="button" aria-label="Zoom out">&minus;</button><button id="zr" type="button" aria-label="Show the whole map">Whole map</button></div><p id="mapMsg" role="status" hidden></p></div>
+<section id="card" role="dialog" aria-labelledby="cardName" tabindex="-1" hidden></section>
+</section>
+<section id="listCol" aria-label="List">
+<div id="sum"><div><p id="count" aria-live="polite">Loading merchants</p><p id="pinNote"></p><div id="gaps"></div></div><button class="plain" id="clear" type="button" hidden>Clear all</button></div>
 <p class="hint" id="tileNote" hidden>Street map images did not load. Pins and search still work.</p>
-<div id="pick" aria-live="polite"></div>
-<p class="hint">Branches found online. Check the Pocket app before you go.</p>
+<div id="listPane"></div>
 </section>
 </div>
 </main>
@@ -66,6 +67,7 @@
 <script src="vendor/leaflet.js" defer></script>
 <script src="vendor/leaflet.markercluster.js" defer></script>
 <script src="outline.js" defer></script>
+<script src="icons.js" defer></script>
 <script src="app.js" defer></script>
 </body>
 </html>

@@ -3,8 +3,7 @@
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const UN='Unclear',WAIT=300;
 let DATE='',D=[],ALL=[],cats=[],centres={},places=new Map(),shown=60,open=new Set(),openRows=new Set();
-const S={q:'',area:'',food:'',src:'',near:null,focus:null,view:'list'};
-const PIN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21.5S5 15 5 9.6a7 7 0 0 1 14 0C19 15 12 21.5 12 21.5Z"/><circle cx="12" cy="9.6" r="2.4" fill="currentColor"/></svg>';
+const S={q:'',cat:'',area:'',food:'',src:'',near:null};
 const clean=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’.]/g,'');
 const words=s=>clean(s).split(/[^a-z0-9]+/).filter(Boolean);
 const one=(n,a,b)=>n.toLocaleString('en-GB')+' '+(n===1?a:b);
@@ -46,7 +45,7 @@ function match(skip){
     m._s=0;m._b=m.b||[];
     if(q&&!(m._s=hit(m,q,qs,place)))return false;
     if(skip!=='area'&&S.area){if(!(m.a||[]).includes(S.area))return false;m._b=m._b.filter(b=>b._a.includes(S.area));if(!m._b.length)return false}
-    return(skip==='food'||!S.food||m.f===S.food)&&(!S.src||m.s===S.src)});
+    return(skip==='food'||!S.food||m.f===S.food)&&(!S.src||m.s===S.src)&&(!S.cat||m.c===S.cat)});
 }
 const km=(a,b)=>Math.hypot((a.x-b.x)*110.9,(a.y-b.y)*110.6);
 const dist=d=>d<1?Math.max(10,Math.round(d*100)*10)+' m':d.toFixed(1)+' km';
@@ -54,23 +53,27 @@ const nearest=m=>S.near?Math.min(...m._b.filter(b=>b.x).map(b=>km(b,S.near)),Inf
 
 /* List -------------------------------------------------------------------- */
 const catName=c=>c===UN?'Unclear category':c;
-const areaText=m=>{const a=m.a;if(!a)return m.z?'No open branch found':m.b?'Area unknown':'No fixed location found';return a.length>4?a.slice(0,3).join(', ')+' and '+(a.length-3)+' more areas':a.join(', ')};
-const hasPin=m=>(m.b||[]).some(b=>b.x);
-function row(m,isOpen,showCat,first,inMap){
-  const d=nearest(m),nt=[m.f,m.t].filter(Boolean).join('. ');
-  return `<li class="m${isOpen?' on':''}"><button class="open" type="button" data-m="${m._i}" aria-expanded="${!!isOpen}"><span class="top"><span class="nm">${esc(m.n)}</span>${d<Infinity?`<span class="km">${dist(d)}</span>`:''}</span>${showCat?`<span class="ar">${esc(catName(m.c))}</span>`:''}<span class="ar">${esc(areaText(m))}</span>${nt?`<span class="nt">${esc(nt)}</span>`:''}${m.w?`<span class="wn">${esc(m.w)}</span>`:''}</button>${hasPin(m)&&!inMap?`<button class="pin" type="button" data-show="${m._i}" aria-label="Show ${esc(m.n)} on map" title="Show on map">${PIN}</button>`:''}${isOpen?detail(m,first,inMap):''}</li>`;
+const areaText=m=>{const a=m.a;if(!a)return m.z?'No open branch found':m.b?'Area not listed':'No location listed';return a.length>4?a.slice(0,3).join(', ')+' and '+(a.length-3)+' more areas':a.join(', ')};
+const pinsOf=bs=>bs.filter(b=>b.x).map(b=>b._p);
+const hasPin=m=>pinsOf(m.b||[]).length>0;
+/* A filled badge looks like the pin on the map. An outlined one means there is no pin */
+const badge=(m,pin)=>`<span class="bd ${tone(m.c)}${pin?' has':''}">${pic(m.c)}</span>`;
+function row(m,isOpen,showCat){
+  const d=nearest(m),nt=[m.f,m.t].filter(Boolean).join('. '),pin=pinsOf(m._b).length>0;
+  return `<li class="m${isOpen?' on':''}"><button class="open" type="button" data-m="${m._i}" aria-expanded="${!!isOpen}">${badge(m,pin)}<span class="tx"><span class="nm">${esc(m.n)}</span>${showCat?`<span class="ar">${esc(catName(m.c))}</span>`:''}<span class="ar">${esc(areaText(m))}</span>${nt?`<span class="nt">${esc(nt)}</span>`:''}${m.w?`<span class="wn">${esc(m.w)}</span>`:''}</span>${d<Infinity?`<span class="km">${dist(d)}</span>`:pin?'':`<span class="no">${hasPin(m)?'No pin here':'No pin'}</span>`}</button>${isOpen?detail(m):''}</li>`;
 }
-function detail(m,first,inMap){
-  const bs=(m.b||[]).map((b,i)=>({...b,i}));
-  if(S.near)bs.sort((a,b)=>(a.x?km(a,S.near):1e9)-(b.x?km(b,S.near):1e9));
-  if(first!=null)bs.sort((a,b)=>(b.i===first)-(a.i===first));
-  const li=bs.map(b=>{const at=[b.b,b.a].filter(x=>x&&x!==b.n).join(', ');
-    return `<li><strong>${esc(b.n)}</strong>${at?`<span>${esc(at)}</span>`:''}${b.k?'<span class="ok">Confirmed in the Pocket app</span>':''}${b.p?'<span>Approximate pin: marks the building, not the shop</span>':''}${b.h?'<span>May be a home. Contact them before you visit</span>':''}${b.o?'':'<span>Location not recently checked</span>'}<div class="go">${/^https:\/\//.test(b.u||'')?`<a href="${esc(b.u)}" target="_blank" rel="noopener noreferrer">${b.x&&!b.p?'Open':'Search'} Google Maps<span class="sr"> for ${esc(m.n+', '+b.n)}</span></a>`:''}${b.x?`<button type="button" data-near="${m._i},${b.i}">Near here<span class="sr">: sort by distance from ${esc(m.n+', '+b.n)}</span></button>`:''}</div></li>`}).join('');
-  const none=`<p>${m.z?'No open branch found.':'No fixed location found. It may sell online, from home or at events.'} Check the Pocket app before you go.</p>`;
-  const show=!inMap&&hasPin(m)?`<div class="go"><button type="button" data-show="${m._i}">Show on map</button></div>`:'';
-  return `<div class="det">${bs.length?`<p>Branches found online. Check the Pocket app before you go.</p>${show}<ul class="br">${li}</ul>`:none}${m.c===UN?'':`<p class="hint">How the category was decided: ${esc(m.s)}</p>`}</div>`;
+function branch(m,b,i){
+  const at=[b.b,b.a].filter(x=>x&&x!==b.n).join(', '),sr=esc(m.n+', '+b.n);
+  return `<strong>${esc(b.n)}</strong>${at?`<span>${esc(at)}</span>`:''}${b.k?'<span class="ok">Confirmed in the Pocket app</span>':''}${b.p?'<span>Approximate pin: marks the building, not the shop</span>':''}${b.h?'<span>May be a home. Contact them before you visit</span>':''}${b.o?'':'<span>Location not recently checked</span>'}<div class="go">${/^https:\/\//.test(b.u||'')?`<a href="${esc(b.u)}" target="_blank" rel="noopener noreferrer">${b.x&&!b.p?'Open':'Search'} Google Maps<span class="sr"> for ${sr}</span></a>`:''}${b.x?`<button type="button" data-near="${m._i},${i}">Near here<span class="sr">: sort by distance from ${sr}</span></button>`:''}</div>`;
 }
-const filtered=()=>S.q.trim()||S.area||S.food||S.src;
+function detail(m){
+  const bs=(m.b||[]).map((b,i)=>[b,i]);
+  if(S.near)bs.sort((a,b)=>(a[0].x?km(a[0],S.near):1e9)-(b[0].x?km(b[0],S.near):1e9));
+  const none=`<p>${m.z?'No open branch found.':'No location listed. It may sell online, from home or at events.'} Check the Pocket app before you go.</p>`;
+  const show=hasPin(m)?`<div class="go toMap"><button type="button" data-show="${m._i}">Show on map</button></div>`:'';
+  return `<div class="det">${bs.length?`<p>Branches found online. Check the Pocket app before you go.</p>${show}<ul class="br">${bs.map(x=>`<li>${branch(m,...x)}</li>`).join('')}</ul>`:none}${m.c===UN?'':`<p class="hint">How the category was decided: ${esc(m.s)}</p>`}</div>`;
+}
+const filtered=()=>S.q.trim()||S.cat||S.area||S.food||S.src;
 let res=[];
 function draw(){
   const f=filtered(),g=[];
@@ -78,103 +81,157 @@ function draw(){
   if(S.food){const n=match('food').filter(m=>!m.f&&/^(Rest|Cafes)/.test(m.c)).length;if(n)g.push(one(n,'more restaurant or cafe has','more restaurants and cafes have')+' no food type listed.')}
   res=match();
   $('count').textContent=S.near?one(res.length,'merchant','merchants')+', nearest to '+S.near.label:f?one(res.length,'merchant matches','merchants match'):one(res.length,'merchant accepts','merchants accept')+' Pocket';
+  const pin=res.filter(m=>pinsOf(m._b).length).length,no=res.length-pin;
+  $('pinNote').textContent=!res.length?'':!no?(pin===1?'It has a pin on the map.':'All have a pin on the map.'):!pin?(no===1?'It has no pin on the map and is only in this list.':'None have a pin on the map. They are only in this list.'):
+    `${pin.toLocaleString('en-GB')} ${pin===1?'has a pin':'have pins'} on the map. ${no.toLocaleString('en-GB')} ${no===1?'has no pin and is':'have no pin and are'} only in this list.`;
   $('gaps').innerHTML=g.map(t=>`<p class="hint">${t}</p>`).join('');
   $('clear').hidden=!(f||S.near);
   const n=[S.area,S.food,S.src,S.near&&!S.near.me].filter(Boolean).length;$('fBtn').textContent=n?`Filters (${n})`:'Filters';
   $('nearBtn').setAttribute('aria-pressed',!!S.near?.me);
-  if(!res.length)$('listPane').innerHTML=`<div class="empty"><h2>Not in this list</h2><p>Nothing here matches${S.q.trim()?` "${esc(S.q.trim())}"`:' those filters'}. The list is dated ${esc(DATE)}, so check the Pocket app to be sure.</p></div>`;
+  if(!res.length)$('listPane').innerHTML=`<div class="empty"><h2>Not in this list</h2><p>Nothing here matches${S.q.trim()?` "${esc(S.q.trim())}"`:' those filters'}${S.cat?` in ${esc(shortName(S.cat))}`:''}. The list is dated ${esc(DATE)}, so check the Pocket app to be sure.</p></div>`;
   else if(S.near){
-    const a=res.map(m=>[nearest(m),m]).filter(x=>x[0]<Infinity).sort((x,y)=>x[0]-y[0]),miss=res.length-a.length;
-    $('listPane').innerHTML=`${a.length?`<ul class="rows">${a.slice(0,shown).map(x=>row(x[1],openRows.has(x[1]._i),true)).join('')}</ul>`:''}${a.length>shown?'<button class="plain more" id="moreBtn" type="button">Show more</button>':''}${miss?`<p class="hint">${one(miss,'merchant has','merchants have')} no exact location, so no distance can be shown.</p>`:''}`;
+    const a=res.map(m=>[nearest(m),m]).sort((x,y)=>x[0]===y[0]?0:x[0]-y[0]);
+    $('listPane').innerHTML=`<ul class="rows">${a.slice(0,shown).map(x=>row(x[1],openRows.has(x[1]._i),true)).join('')}</ul>${a.length>shown?'<button class="plain more" id="moreBtn" type="button">Show more</button>':''}`;
   }else{
     $('listPane').innerHTML=cats.map((c,i)=>{const r=res.filter(m=>m.c===c);if(!r.length)return'';
       const o=f?!open.has('x'+i):open.has(i);if(S.q)r.sort((a,b)=>b._s-a._s);
-      return `<section class="cat"><h2><button type="button" data-c="${i}" aria-expanded="${o}"><i class="chev"></i><span>${esc(catName(c))}</span><b>${r.length}</b></button></h2>${o?`<ul class="rows">${r.map(m=>row(m,openRows.has(m._i))).join('')}</ul>`:''}</section>`}).join('');
+      return `<section class="cat"><h2><button type="button" data-c="${i}" aria-expanded="${o}"><span class="bd has ${tone(c)}">${pic(c)}</span><span class="gn">${esc(catName(c))}</span><b>${r.length}</b><i class="chev"></i></button></h2>${o?`<ul class="rows">${r.map(m=>row(m,openRows.has(m._i))).join('')}</ul>`:''}</section>`}).join('');
   }
 }
 
 /* Map --------------------------------------------------------------------- */
-let map=null,rest,hot,meMark=null,sel=null,stale=true,hotPins=[],target=null;
+/* From this zoom level on, every merchant has its own pin. Below it, close pins join into numbered circles */
+const SPLIT=15,TOUCHING=()=>map.getZoom()<16?17:20;
+let map=null,group,hot,meMark=null,stale=true,before=null,after=null;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const wide=matchMedia('(min-width:1000px)');
 const mapVisible=()=>$('mapbox').clientWidth>0;
-const icon=(cls,html='')=>L.divIcon({className:'dot '+cls,html:`<i>${html}</i>`,iconSize:[44,44]});
+const icon=(cls,html,size)=>L.divIcon({className:'dot '+cls,html:`<i>${html}</i>`,iconSize:[size,size]});
+const pinIcon=p=>icon('one '+tone(p.m.c),pic(p.m.c),32),hotIcon=p=>icon('hot',pic(p.m.c),44);
+const pinName=p=>p.m.n+(p.b.n==='Branch'?'':', '+p.b.n)+(p.b.p?' (approximate)':'');
 function startMap(){
   if(map||!window.L||!L.markerClusterGroup||!mapVisible())return;
-  const touch=matchMedia('(pointer:coarse)').matches;
-  /* On touch screens one finger scrolls the page and two fingers move the map */
-  map=L.map('map',{zoomControl:false,dragging:!touch,maxZoom:19,minZoom:8,zoomAnimation:!calm,fadeAnimation:!calm,markerZoomAnimation:!calm,tap:false});
+  map=L.map('map',{zoomControl:false,maxZoom:19,minZoom:8,zoomAnimation:!calm,fadeAnimation:!calm,markerZoomAnimation:!calm});
   map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
-  for(const p of ['rest','hot','me'])map.createPane(p);
+  map.createPane('hot');map.createPane('me');
   let good=0,bad=0;
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'})
     .on('tileload',()=>{good++;$('tileNote').hidden=true}).on('tileerror',()=>{if(++bad>2&&!good)$('tileNote').hidden=false}).addTo(map);
-  const group=(pane,cls)=>L.markerClusterGroup({clusterPane:pane,maxClusterRadius:44,showCoverageOnHover:false,animate:!calm,spiderLegPolylineOptions:{weight:1.5,color:'#7f95c4',opacity:.9},
-    iconCreateFunction:c=>{const n=c.getChildCount();return icon(`many ${cls} ${n<10?'d1':n<50?'d2':'d3'}`,n)}}).addTo(map)
-    .on('clusterclick',e=>{const ps=e.layer.getAllChildMarkers().map(k=>k.p),b=e.layer.getBounds();if(b.getNorthWest().distanceTo(b.getSouthEast())<60)pickMany(ps)})
-    .on('click',e=>pickOne(e.layer.p));
-  rest=group('rest','');hot=group('hot','hot');
-  for(const p of ALL){p.k=L.marker([p.b.y,p.b.x],{title:p.m.n+', '+p.b.n+(p.b.p?' (approximate)':''),icon:icon('')});p.k.p=p}
-  map.fitBounds(bounds(ALL),{animate:false});
-  /* The hint is for people who drag with one finger. Once two fingers are used, it never returns */
-  if(touch){let t,learned=false;const h=$('twoFingers');
-    $('map').addEventListener('touchstart',e=>{if(e.touches.length>1){learned=true;h.classList.remove('show')}},{passive:true});
-    $('map').addEventListener('touchmove',e=>{if(learned)return;const s=e.touches.length===1;h.classList.toggle('show',s);clearTimeout(t);if(s)t=setTimeout(()=>h.classList.remove('show'),900)},{passive:true})}
+  group=L.markerClusterGroup({maxClusterRadius:z=>z<12?44:32,disableClusteringAtZoom:SPLIT,spiderfyOnMaxZoom:false,zoomToBoundsOnClick:false,showCoverageOnHover:false,animate:!calm,
+    iconCreateFunction:c=>{const n=c.getChildCount();return icon('many '+(n<10?'d1':n<50?'d2':'d3'),n,44)}}).addTo(map)
+    .on('clusterclick clusterkeypress',e=>{if(e.type==='clusterkeypress'&&e.originalEvent.key!=='Enter')return;const b=e.layer.getBounds();map.setView(b.getCenter(),Math.max(map.getZoom()+1,Math.min(16,map.getBoundsZoom(b,false,L.point(70,70)))))})
+    .on('click',e=>tapPin(e.layer.p));
+  hot=L.layerGroup().addTo(map);
+  for(const p of ALL){p.k=L.marker([p.b.y,p.b.x],{title:pinName(p),alt:pinName(p),icon:pinIcon(p)});p.k.p=p;p.k.on('keypress',e=>{if(e.originalEvent.key==='Enter')tapPin(p)})}
+  /* Pins are a little smaller until streets are readable, so fewer of them overlap */
+  map.on('zoomend',()=>$('map').classList.toggle('far',map.getZoom()<16));
+  map.on('click',closeCard);
+  whole(false);
 }
 const bounds=l=>L.latLngBounds(l.map(p=>p.b?[p.b.y,p.b.x]:[p.y,p.x]));
+const whole=animate=>map.fitBounds(bounds(ALL),{animate,padding:[8,8]});
 function fit(l,animate=false){
-  if(!l.length)return;
-  const b=bounds(l),o={animate};
-  if(b.getNorthEast().equals(b.getSouthWest()))map.setView(b.getCenter(),17,o);
-  else map.fitBounds(b,{...o,paddingTopLeft:[64,50],paddingBottomRight:[34,34],maxZoom:17});
+  if(l===ALL)return whole(animate);
+  map.fitBounds(bounds(l),{animate,paddingTopLeft:[70,50],paddingBottomRight:[30,34],maxZoom:16});
 }
-/* Decide what the search means for the map: pins to highlight, where to look, what to say */
-function plan(){
-  const f=filtered(),list=S.focus?[S.focus]:res;
-  const br=m=>S.focus?m.b||[]:m._b,pins=[],off=[],lost=list.filter(m=>!br(m).length).length;
-  for(const m of list)for(const b of br(m))b.x?pins.push(b._p):off.push(b);
-  const who=new Set(pins.map(p=>p.m)).size,place=S.focus?null:findPlace();
-  if(!S.focus&&!f){
-    const extra=`${one(pins.length,'pin','pins')} for ${one(who,'merchant','merchants')}. ${one(D.length-who,'merchant has','merchants have')} no pin.`;
-    return{pins:[],look:ALL,say:extra};
-  }
-  if(!list.length)return{pins:[],look:null,say:'No matches to show.'};
-  if(place){
-    const inside=pins.filter(p=>place.has(p.b)),out=off.filter(b=>place.has(b)).length,ms=new Set(inside.map(p=>p.m)).size;
-    if(inside.length)return{pins,look:inside,say:`${place.name}: ${one(inside.length,'pin','pins')} for ${one(ms,'merchant','merchants')}.`+(out?` ${one(out,'branch has','branches have')} no exact location.`:'')};
-    return{pins,look:pins.length?pins:null,say:`${place.name}: Exact location unknown.`};
-  }
-  const name=list.length===1?list[0].n:'';
-  if(!pins.length){
-    if(!off.length)return{pins,look:null,say:(name?name+': ':'')+'No fixed location found.'};
-    const areas=new Set(off.flatMap(b=>b._a)),look=ALL.filter(p=>p.b._a.some(a=>areas.has(a)));
-    return{pins,look:look.length?look:null,say:(name?name+(areas.size?' is in '+[...areas].join(', '):'')+'. ':'')+'Exact location unknown.'};
-  }
-  if(name)return{pins,look:pins,say:!off.length?`${name}: ${pins.length===1?'1 branch, shown on the map':pins.length+' branches, all with pins'}.`:`${name}: ${one(pins.length,'branch has a pin','branches have pins')}, ${off.length} ${off.length===1?'does':'do'} not.`};
-  return{pins,look:pins,say:`${one(pins.length,'pin','pins')} for ${one(who,'merchant','merchants')}.`+(off.length?` ${one(off.length,'branch has','branches have')} no pin.`:'')+(lost?` ${one(lost,'merchant has','merchants have')} no fixed location found.`:'')};
+/* Where the map should look for this search */
+function look(pins){
+  if(!filtered())return ALL;
+  const place=findPlace(),inside=place?pins.filter(p=>place.has(p.b)):[];
+  if(inside.length)return inside;
+  if(pins.length)return pins;
+  const areas=new Set(res.flatMap(m=>m._b).flatMap(b=>b._a)),l=ALL.filter(p=>p.b._a.some(a=>areas.has(a)));
+  return l.length?l:null;
 }
-function drawMap(){
-  const p=plan();$('mapNote').textContent=p.say;
+/* stay: keep the map where it is if any of the new pins are already in view */
+function drawMap(stay){
   startMap();
   if(!map){stale=true;if(!window.L)$('tileNote').hidden=false;return}
   if(!mapVisible()){stale=true;return}
-  stale=false;map.invalidateSize({animate:false});
-  deselect();rest.clearLayers();hot.clearLayers();
-  hotPins=p.pins;const on=new Set(hotPins);
-  target=S.near&&!S.focus?[...(hotPins.length?hotPins:ALL)].sort((a,b)=>km(a.b,S.near)-km(b.b,S.near)).slice(0,20).concat(S.near):p.look;
-  if(target)fit(target);
-  $('map').classList.toggle('faded',on.size>0);
-  for(const x of ALL){const h=on.has(x);x.k.options.pane=h?'hot':'rest';x.k.setIcon(icon(h?'hot':''));}
-  rest.addLayers(ALL.filter(x=>!on.has(x)).map(x=>x.k));hot.addLayers(hotPins.map(x=>x.k));
+  stale=false;before=null;map.invalidateSize({animate:false});
+  const pins=res.flatMap(m=>pinsOf(m._b));
+  group.clearLayers();setHot([]);
+  if(!(stay&&pins.some(p=>map.getBounds().contains(p.k.getLatLng())))){
+    const l=S.near?[...(pins.length?pins:ALL)].sort((a,b)=>km(a.b,S.near)-km(b.b,S.near)).slice(0,20).concat(S.near):look(pins);
+    if(l)fit(l);
+  }
+  group.addLayers(pins.map(p=>p.k));
+  $('mapMsg').hidden=pins.length>0;$('mapMsg').textContent=pins.length?'':'No pins for these results';
   meMark?.remove();meMark=null;
   if(S.near)meMark=L.marker([S.near.y,S.near.x],{pane:'me',interactive:false,keyboard:false,icon:L.divIcon({className:'me',html:'<i></i>',iconSize:[26,26]})}).addTo(map);
-  if(hotPins.length===1)mark(hotPins[0]);
 }
-function deselect(){if(sel){sel.k.unbindTooltip();sel.k.setIcon(icon(hotPins.includes(sel)?'hot':''));sel=null}}
-function mark(p){deselect();sel=p;p.k.setIcon(icon('hot'));p.k.bindTooltip(esc(p.m.n),{permanent:true,direction:'top',offset:[0,-12]}).openTooltip()}
-function pickOne(p){mark(p);$('pick').innerHTML=`<ul class="rows">${row(p.m,true,true,p.i,true)}</ul>`}
-function pickMany(ps){const ms=[...new Set(ps.map(p=>p.m))];if(ms.length===1)return pickOne(ps[0]);$('pick').innerHTML=`<h2>${ms.length} merchants here</h2><ul class="rows">${ms.map(m=>row(m,false,true,null,true)).join('')}</ul>`}
-$('zi').onclick=()=>map?.zoomIn();$('zo').onclick=()=>map?.zoomOut();$('zr').onclick=()=>map&&fit(ALL,!calm);
+/* Highlighted pins are drawn on top, so the pins and circles below never change */
+function setHot(ps){
+  if(!map)return;hot.clearLayers();
+  for(const p of ps){const k=L.marker([p.b.y,p.b.x],{pane:'hot',keyboard:false,title:pinName(p),icon:hotIcon(p)}).on('click',()=>tapPin(p)).addTo(hot);
+    if(ps.length===1){const y=map.latLngToContainerPoint(k.getLatLng()).y,low=depth&&wide.matches?y>map.getSize().y/2:y<70;k.bindTooltip(esc(p.m.n),{permanent:true,direction:low?'bottom':'top',className:'name',offset:[0,low?18:-18]})}}
+}
+/* A merchant opened in the list: light up its pins and show them. Closing it puts the map back, unless it was moved since */
+const viewNow=()=>map.getCenter().toString()+map.getZoom();
+function showRow(m){
+  closeCard();
+  if(!map||!mapVisible())return;
+  const ps=pinsOf(m._b).length?pinsOf(m._b):pinsOf(m.b||[]);
+  setHot(ps);
+  if(!ps.length)return;
+  if(!before)before={c:map.getCenter(),z:map.getZoom()};
+  before.m=m;after=null;map.once('moveend',()=>after=viewNow());fit(ps,!calm);
+}
+function hideRow(m){
+  if(!before||before.m!==m){return}
+  const b=before;before=null;setHot([]);
+  if(after===viewNow())map.setView(b.c,b.z,{animate:!calm});
+}
+$('zi').onclick=()=>map?.zoomIn();$('zo').onclick=()=>map?.zoomOut();$('zr').onclick=()=>map&&whole(!calm);
 new ResizeObserver(()=>{if(!D.length||!mapVisible())return;if(stale)drawMap();else map?.invalidateSize({animate:false})}).observe($('mapbox'));
+
+/* Merchant card ------------------------------------------------------------ */
+/* cards holds what is open: one merchant, or a list of overlapping merchants and then the one chosen.
+   Each step is also a step in the browser's history, so the phone's Back button closes it. */
+let cards=[],depth=0,skip=0,next=null,skipTimer=0;
+const settle=()=>{clearTimeout(skipTimer);skip=0;const f=next;next=null;f?.()};
+function goBack(n){skip=1;clearTimeout(skipTimer);skipTimer=setTimeout(settle,600);history.go(-n)}
+function openCard(ps,deeper){
+  if(skip){next=()=>openCard(ps,deeper);return}
+  before=null;
+  if(deeper||!depth){cards=[...cards.slice(0,depth),ps];depth++;history.pushState({card:depth},'')}
+  else{cards=[ps];if(depth>1){const n=depth-1;depth=1;goBack(n)}}
+  drawCard();
+}
+function closeCard(){if(!depth)return;const n=depth;depth=0;drawCard();goBack(n)}
+addEventListener('popstate',e=>{if(skip)return settle();depth=mapVisible()?Math.min(e.state?.card||0,cards.length):0;drawCard()});
+history.scrollRestoration='manual';if(history.state?.card)history.replaceState(null,'');
+/* Pins that cover each other open a list to choose from */
+function tapPin(p){
+  const at=q=>map.latLngToLayerPoint(q.k.getLatLng()),o=at(p);
+  const near=res.flatMap(m=>pinsOf(m._b)).map(q=>[q===p?-1:at(q).distanceTo(o),q]).filter(x=>x[0]<TOUCHING()&&group.getVisibleParent(x[1].k)===x[1].k).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  openCard(near.length?near:[p]);
+}
+const X='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>',BACK='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7"/></svg>';
+function drawCard(){
+  const c=$('card'),ps=depth?cards[depth-1]:null,had=c.contains(document.activeElement);
+  document.body.classList.toggle('carded',!!ps);c.hidden=!ps;setHot(ps||[]);
+  if(!ps){c.innerHTML='';if(had)$('map').focus({preventScroll:true});return}
+  const close=`<button class="close" type="button" data-close>${X}<span>Close</span></button>`;
+  if(ps.length>1)c.innerHTML=`<div class="hd"><h2 id="cardName">${ps.length} pins here</h2>${close}</div><ul class="rows">${ps.map((p,i)=>`<li class="m"><button class="open" type="button" data-pick="${i}">${badge(p.m,true)}<span class="tx"><span class="nm">${esc(p.m.n)}</span><span class="ar">${esc([shortName(p.m.c),p.b.n==='Branch'?'':p.b.n].filter(Boolean).join(', '))}</span></span></button></li>`).join('')}</ul>`;
+  else{
+    const {m,b,i}=ps[0],more=(m.b||[]).length-1,nt=[m.f,m.t].filter(Boolean).join('. ');
+    c.innerHTML=`${depth>1?`<div class="hd"><button class="back" type="button" data-back>${BACK}Back to ${cards[0].length} pins</button>${close}</div>`:''}<div class="hd">${badge(m,true)}<div class="tx"><h2 id="cardName">${esc(m.n)}</h2><span class="ar">${esc(catName(m.c))}</span></div>${depth>1?'':close}</div>${nt?`<p class="nt">${esc(nt)}</p>`:''}${m.w?`<p class="wn">${esc(m.w)}</p>`:''}<div class="br"><div>${branch(m,b,i)}</div></div>${more?`<button class="rest" type="button" data-rest aria-expanded="false"><i class="chev"></i>${one(more,'other branch','other branches')}</button><ul class="br" hidden>${m.b.map((b,j)=>j===i?'':`<li>${branch(m,b,j)}</li>`).join('')}</ul>`:''}<p class="hint">Found online. Check the Pocket app before you go.</p>`;
+  }
+  c.scrollTop=0;
+  /* Keep the pin visible: beside the map the card moves to the other half, on phones only the page header scrolls away */
+  const y=map.latLngToContainerPoint(ps[0].k.getLatLng()).y,r=$('mapbox').getBoundingClientRect();
+  c.classList.toggle('up',y>r.height/2);c.style.maxHeight=wide.matches?(y>r.height/2?y-12:r.height-y-30)-26+'px':'';
+  if(!wide.matches){const over=r.top+y+26-c.getBoundingClientRect().top;if(over>0&&r.top>barBox().offsetHeight)scrollBy(0,Math.min(over,r.top-barBox().offsetHeight))}
+  c.focus({preventScroll:true});
+}
+$('card').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.close!=null)closeCard();
+  else if(d.back!=null)history.back();
+  else if(d.pick!=null)openCard([cards[depth-1][+d.pick]],true);
+  else if(d.rest!=null){const o=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',o);b.nextElementSibling.hidden=!o}
+};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&depth)closeCard()});
 
 /* Header picture: every pin as a light, title over the sea ----------------- */
 function lights(){const el=$('lights'),w=el.clientWidth,h=el.clientHeight;if(!w||!ALL.length)return;const x0=114.17,y1=5.045,edge=Math.max(17,(w-1240)/2+17),k=Math.min((w-34)/.95,(h-18)/.5),left=w-edge-.95*k,top=9;
@@ -183,19 +240,20 @@ function lights(){const el=$('lights'),w=el.clientWidth,h=el.clientHeight;if(!w|
 new ResizeObserver(lights).observe($('lights'));
 
 /* Controls ---------------------------------------------------------------- */
-let listY=0;
 const barBox=()=>document.querySelector('.bar');
 const mainTop=()=>document.querySelector('main').getBoundingClientRect().top+scrollY-barBox().offsetHeight;
 const top0=()=>{const t=mainTop();if(scrollY>t)scrollTo(0,t)};
-function view(v){
-  if(v===S.view)return;
-  const y=scrollY;S.view=v;document.body.dataset.view=v;$('vList').setAttribute('aria-pressed',v==='list');$('vMap').setAttribute('aria-pressed',v==='map');
-  if(v==='map'){listY=y;scrollTo(0,Math.max(0,mainTop()));if(stale)drawMap()}
-  else scrollTo(0,listY);
+/* Hiding or showing the map keeps the list still on the screen. The choice lasts until the page is reloaded */
+function showMap(on){
+  if(!on)closeCard();
+  const y=$('listPane').getBoundingClientRect().top;
+  document.body.classList.toggle('nomap',!on);$('mapBtn').textContent=on?'Hide map':'Show map';$('mapBtn').setAttribute('aria-expanded',on);
+  if(scrollY>0&&!wide.matches)scrollBy(0,$('listPane').getBoundingClientRect().top-y);
+  if(on){if(stale)drawMap();else map?.invalidateSize({animate:false})}
 }
-function change(){
-  clearTimeout(timer);S.focus=null;$('pick').innerHTML='';listY=0;
-  open=new Set([...open].filter(x=>typeof x==='number'));openRows.clear();shown=60;draw();drawMap();top0();
+function change(stay){
+  clearTimeout(timer);closeCard();
+  open=new Set([...open].filter(x=>typeof x==='number'));openRows.clear();shown=60;draw();drawMap(stay===true);top0();
 }
 const toggle=(b,p,o)=>{$(p).hidden=!o;$(b).setAttribute('aria-expanded',o)};
 function filtersOpen(o){if(o)$('nearBox').hidden=true;toggle('fBtn','filters',o);if(o)scrollTo(0,$('filters').getBoundingClientRect().top+scrollY-barBox().offsetHeight)}
@@ -203,7 +261,8 @@ $('rulesBtn').onclick=()=>toggle('rulesBtn','rules',$('rules').hidden);
 $('rulesClose').onclick=()=>{toggle('rulesBtn','rules',false);$('rulesBtn').focus()};
 $('fBtn').onclick=()=>filtersOpen($('filters').hidden);
 $('fDone').onclick=()=>{filtersOpen(false);top0();$('fBtn').focus({preventScroll:true})};
-$('vList').onclick=()=>view('list');$('vMap').onclick=()=>view('map');
+$('mapBtn').onclick=()=>showMap(document.body.classList.contains('nomap'));
+$('cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=b.dataset.k;S.cat=S.cat===c?'':c;sync();change(true)};
 let timer=0;
 $('q').oninput=e=>{S.q=e.target.value;$('qx').hidden=!S.q;clearTimeout(timer);timer=setTimeout(change,S.q?WAIT:0)};
 $('q').onkeydown=e=>{if(e.key==='Enter'){change();e.target.blur()}};
@@ -214,10 +273,11 @@ const nearArea=v=>{S.near=centres[v]?{x:centres[v].x,y:centres[v].y,label:v}:nul
 $('fNear').onchange=e=>nearArea(e.target.value);
 $('nArea').onchange=e=>{if(e.target.value){$('nearBox').hidden=true;nearArea(e.target.value)}};
 $('foods').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.food=S.food===b.dataset.f?'':b.dataset.f;sync();change()};
-$('clear').onclick=()=>{Object.assign(S,{q:'',area:'',food:'',src:'',near:null});sync();change()};
+$('clear').onclick=()=>{Object.assign(S,{q:'',cat:'',area:'',food:'',src:'',near:null});sync();change()};
 function sync(){$('q').value=S.q;$('qx').hidden=!S.q;$('fArea').value=S.area;$('fSrc').value=S.src;const s=$('fNear');[...s.options].forEach(o=>o.dataset.shop&&o.remove());
   if(S.near&&!centres[S.near.label]){const o=new Option(S.near.me?'My location':S.near.label,'shop',true,true);o.dataset.shop=1;s.add(o,1)}s.value=S.near?(centres[S.near.label]?S.near.label:'shop'):'';$('nArea').value='';
-  for(const b of $('foods').children)b.setAttribute('aria-pressed',b.dataset.f===S.food)}
+  for(const b of $('foods').children)b.setAttribute('aria-pressed',b.dataset.f===S.food);
+  for(const b of $('cats').children)b.setAttribute('aria-pressed',b.dataset.k===S.cat)}
 
 /* Near me: asks only on tap. The position is kept in memory and nowhere else */
 let asking=false;
@@ -237,9 +297,9 @@ $('nearBtn').onclick=()=>{
 };
 document.querySelector('main').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.c!=null){const i=+b.dataset.c,k=filtered()?'x'+i:i;open.has(k)?open.delete(k):open.add(k);draw();document.querySelector(`[data-c="${i}"]`)?.focus({preventScroll:true})}
-  else if(b.dataset.m!=null){const m=D[+b.dataset.m],o=b.getAttribute('aria-expanded')!=='true',li=b.closest('.m');b.setAttribute('aria-expanded',o);li.classList.toggle('on',o);if(o)li.insertAdjacentHTML('beforeend',detail(m,null,!!b.closest('#pick')));else li.querySelector('.det')?.remove();if(b.closest('#listPane'))o?openRows.add(m._i):openRows.delete(m._i)}
-  else if(b.dataset.show!=null){S.focus=D[+b.dataset.show];stale=true;const was=S.view;view('map');if(was==='map'||stale)drawMap();$('pick').innerHTML=`<button class="plain" id="backBtn" type="button">${filtered()?'Show all matches':'Show all pins'}</button><ul class="rows">${row(S.focus,true,true,null,true)}</ul>`}
-  else if(b.id==='backBtn'){S.focus=null;$('pick').innerHTML='';drawMap()}
+  else if(b.dataset.m!=null){const m=D[+b.dataset.m],o=b.getAttribute('aria-expanded')!=='true',li=b.closest('.m');b.setAttribute('aria-expanded',o);li.classList.toggle('on',o);
+    if(o){li.insertAdjacentHTML('beforeend',detail(m));openRows.add(m._i);showRow(m)}else{li.querySelector('.det')?.remove();openRows.delete(m._i);hideRow(m)}}
+  else if(b.dataset.show!=null){showMap(true);showRow(D[+b.dataset.show]);const r=$('mapbox').getBoundingClientRect(),h=barBox().offsetHeight;if(r.top<h-5||r.bottom>innerHeight)scrollBy(0,r.top-h)}
   else if(b.dataset.near){const [i,j]=b.dataset.near.split(',').map(Number),m=D[i],p=m.b[j];Object.assign(S,{q:'',near:{x:p.x,y:p.y,label:m.n+(p.n&&p.n!=='Branch'?', '+p.n:'')}});sync();change()}
   else if(b.id==='moreBtn'){shown+=60;draw()}});
 
@@ -264,6 +324,7 @@ async function start(){
   $('fNear').innerHTML=opt('','Off')+az(centres).map(a=>opt(a,a)).join('');
   $('nArea').innerHTML=opt('','Choose an area')+az(centres).map(a=>opt(a,a)).join('');
   $('fSrc').innerHTML=opt('','Any')+Object.keys(sc).sort((a,b)=>sc[b]-sc[a]).map(s=>opt(s,`${s} (${sc[s]})`)).join('');
+  $('cats').innerHTML=`<button type="button" data-k="">All</button>`+cats.map(c=>`<button type="button" data-k="${esc(c)}"><span class="bd has ${tone(c)}">${pic(c)}</span>${esc(shortName(c))}</button>`).join('');
   $('foods').innerHTML=Object.keys(fc).filter(f=>fc[f]>2).sort((a,b)=>fc[b]-fc[a]||a.localeCompare(b)).map(f=>`<button type="button" aria-pressed="false" data-f="${esc(f)}">${esc(f)} ${fc[f]}</button>`).join('');
   S.q=$('q').value;sync();lights();draw();drawMap();
 }
