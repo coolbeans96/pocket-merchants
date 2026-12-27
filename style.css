@@ -151,11 +151,19 @@ body{overflow-anchor:none;--map:clamp(190px,37vh,340px)}
 .me i{display:block;width:26px;height:26px;border-radius:50%;border:5px solid var(--hot);background:var(--pin-ring);box-shadow:0 0 0 2px var(--pin-ring)}
 #map .name{background:var(--card);color:var(--ink);border:0;font:700 14px/1.3 B612,Verdana,sans-serif;padding:5px 8px;box-shadow:0 1px 5px #0005;white-space:normal;width:max-content;max-width:180px}
 #map .leaflet-tooltip-top::before{border-top-color:var(--card)}#map .leaflet-tooltip-bottom::before{border-bottom-color:var(--card)}
-.zoom{position:absolute;left:10px;top:10px;display:grid;gap:6px;z-index:1000}
-.zoom button{width:44px;height:44px;border:0;border-radius:8px;background:#fff;color:#0b2c78;font-size:24px;line-height:1;padding:0;box-shadow:0 0 0 1px #0b2c7833}
-.zoom #zr{font-size:12px;line-height:1.15;font-weight:700}
-#xBtn{position:absolute;right:10px;top:10px;display:flex;align-items:center;gap:7px;width:88px;height:44px;border:0;border-radius:8px;background:#fff;color:#0b2c78;font-size:12px;font-weight:700;line-height:1.15;text-align:left;padding:0 0 0 9px;box-shadow:0 0 0 1px #0b2c7833;z-index:1000;--stroke:2.5}
-#xBtn span{width:min-content}#xBtn .in,.full #xBtn .out{display:none}.full #xBtn .in{display:inline}
+/* Map buttons: each looks 36px high but the area to tap is 44px. They use the card colours, so the pins stand out more */
+.zoom{position:absolute;left:6px;top:6px;display:grid;z-index:1000}
+.zoom button,#xBtn{position:relative;isolation:isolate;width:44px;height:44px;border:0;background:none;color:var(--ink);padding:0;font-size:21px;line-height:1}
+.zoom button::before,#xBtn::before{content:"";position:absolute;inset:4px;z-index:-1;border-radius:8px;background:var(--card);box-shadow:0 0 0 1px var(--line),0 1px 3px #0003}
+.zoom #zi::before{bottom:0;border-radius:8px 8px 0 0}.zoom #zo::before{top:0;border-radius:0 0 8px 8px}
+.zoom #zr{width:52px;font-size:11.5px;line-height:1.15;font-weight:700}
+#xBtn{position:absolute;right:6px;top:6px;display:flex;align-items:center;justify-content:center;gap:7px;z-index:1000;--stroke:2.5}
+#xBtn .in,.full #xBtn .out{display:none}.full #xBtn .in{display:inline}
+/* The small map shows only the icon. Its words are still there for screen readers */
+html:not(.full) #xText{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.full #xBtn{width:88px;font-size:12px;font-weight:700;line-height:1.15;text-align:left}.full #xText{width:min-content}
+/* On phones, zoom and "Whole map" show only on the expanded map. Two fingers zoom the small one */
+@media(max-width:999px){html:not(.full) .zoom{display:none}}
 #mapMsg{position:absolute;right:10px;top:60px;margin:0;padding:7px 11px;border-radius:8px;background:var(--card);font-weight:700;font-size:14px;z-index:1000}
 #card{position:fixed;left:0;right:0;bottom:0;max-height:48vh;max-height:48svh;overflow:auto;overscroll-behavior:contain;background:var(--card);border-top:3px solid var(--hot);box-shadow:0 -4px 18px #0004;padding:10px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 #card:focus{outline:none}
@@ -186,8 +194,8 @@ footer{border-top:1px solid var(--line);padding:18px 0 40px;font-size:14px;color
 #mapPane{top:78px;margin:14px 0 0;height:clamp(320px,calc(100vh - 340px),720px);height:clamp(320px,calc(100svh - 340px),720px)}
 #mapbox{border:0;border-radius:10px}
 #card{position:absolute;left:auto;right:12px;bottom:30px;width:min(390px,calc(100% - 84px));border:0;border-top:3px solid var(--hot);border-radius:8px;padding:10px 14px 12px;box-shadow:0 3px 16px #0005}
-/* At the top, the card stays left of the "Expand map" button */
-#card.up{bottom:auto;top:12px;right:108px;width:min(390px,calc(100% - 172px))}
+/* At the top, the card stays left of the button in the corner */
+#card.up{bottom:auto;top:12px;right:58px;width:min(390px,calc(100% - 124px))}.full #card.up{right:102px}
 .carded main{padding-bottom:40px}}
 /* Expanded map: it fills the browser window. Its place on the page stays reserved and the page cannot scroll, so the list does not move */
 html.full{overflow:hidden}

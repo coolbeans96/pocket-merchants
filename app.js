@@ -136,11 +136,11 @@ const whole=animate=>map.fitBounds(bounds(ALL),{animate,padding:[8,8]});
 /* The first view: the busiest part of the country, around the middle of all pins. "Whole map" shows the rest */
 function home(animate){
   const mid=k=>ALL.map(p=>p.b[k]).sort((a,b)=>a-b)[ALL.length>>1],c={x:mid('x'),y:mid('y')};
-  map.fitBounds(bounds(ALL.filter(p=>km(p.b,c)<HOME)),{animate,paddingTopLeft:[62,4],paddingBottomRight:[4,4]});
+  map.fitBounds(bounds(ALL.filter(p=>km(p.b,c)<HOME)),{animate,...(wide.matches?{paddingTopLeft:[62,4],paddingBottomRight:[4,4]}:{paddingTopLeft:[4,4],paddingBottomRight:[34,4]})});
 }
 function fit(l,animate=false){
   if(l===ALL)return home(animate);
-  map.fitBounds(bounds(l),{animate,paddingTopLeft:[70,50],paddingBottomRight:[30,34],maxZoom:16});
+  map.fitBounds(bounds(l),{animate,paddingTopLeft:[wide.matches?70:30,50],paddingBottomRight:[30,34],maxZoom:16});
 }
 /* Where the map should look for this search */
 function look(pins){
@@ -222,7 +222,7 @@ history.scrollRestoration='manual';if(history.state)history.replaceState(null,''
 function sizeMap(on){
   if(on===full||!map)return;
   const y=scrollY,still=after===viewNow();
-  full=on;document.documentElement.classList.toggle('full',on);$('xText').textContent=on?'Small map':'Expand map';
+  full=on;document.documentElement.classList.toggle('full',on);$('xText').textContent=$('xBtn').title=on?'Small map':'Expand map';
   for(const x of document.querySelectorAll('body>:not(main,script),#listCol'))x.inert=on;
   scrollTo(0,y);map.invalidateSize({animate:false});if(still)after=viewNow();
   if(depth&&!$('card').hidden){if(!on)map.panInside(cards[depth-1][0].k.getLatLng(),{padding:[40,40],animate:false});setHot(cards[depth-1]);placeCard()}
