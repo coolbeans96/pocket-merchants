@@ -54,7 +54,7 @@ const nearest=m=>S.near?Math.min(...m._b.filter(b=>b.x).map(b=>km(b,S.near)),Inf
 
 /* List -------------------------------------------------------------------- */
 const catName=c=>c===UN?'Unclear category':c;
-const areaText=m=>{const a=m.a;if(!a)return m.z?'No open branch found':m.b?'Area unknown':'Location unknown';return a.length>4?a.slice(0,3).join(', ')+' and '+(a.length-3)+' more areas':a.join(', ')};
+const areaText=m=>{const a=m.a;if(!a)return m.z?'No open branch found':m.b?'Area unknown':'No fixed location found';return a.length>4?a.slice(0,3).join(', ')+' and '+(a.length-3)+' more areas':a.join(', ')};
 const hasPin=m=>(m.b||[]).some(b=>b.x);
 function row(m,isOpen,showCat,first,inMap){
   const d=nearest(m),nt=[m.f,m.t].filter(Boolean).join('. ');
@@ -65,8 +65,8 @@ function detail(m,first,inMap){
   if(S.near)bs.sort((a,b)=>(a.x?km(a,S.near):1e9)-(b.x?km(b,S.near):1e9));
   if(first!=null)bs.sort((a,b)=>(b.i===first)-(a.i===first));
   const li=bs.map(b=>{const at=[b.b,b.a].filter(x=>x&&x!==b.n).join(', ');
-    return `<li><strong>${esc(b.n)}</strong>${at?`<span>${esc(at)}</span>`:''}${b.k?'<span class="ok">Confirmed in the Pocket app</span>':''}${b.o?'':'<span>Location not recently checked</span>'}<div class="go">${/^https:\/\//.test(b.u||'')?`<a href="${esc(b.u)}" target="_blank" rel="noopener noreferrer">${b.x?'Open':'Search'} Google Maps<span class="sr"> for ${esc(m.n+', '+b.n)}</span></a>`:''}${b.x?`<button type="button" data-near="${m._i},${b.i}">Near here<span class="sr">: sort by distance from ${esc(m.n+', '+b.n)}</span></button>`:''}</div></li>`}).join('');
-  const none=`<p>${m.z?'No open branch found.':'Location unknown.'} Check the Pocket app before you go.</p>`;
+    return `<li><strong>${esc(b.n)}</strong>${at?`<span>${esc(at)}</span>`:''}${b.k?'<span class="ok">Confirmed in the Pocket app</span>':''}${b.p?'<span>Approximate pin: marks the building, not the shop</span>':''}${b.o?'':'<span>Location not recently checked</span>'}<div class="go">${/^https:\/\//.test(b.u||'')?`<a href="${esc(b.u)}" target="_blank" rel="noopener noreferrer">${b.x&&!b.p?'Open':'Search'} Google Maps<span class="sr"> for ${esc(m.n+', '+b.n)}</span></a>`:''}${b.x?`<button type="button" data-near="${m._i},${b.i}">Near here<span class="sr">: sort by distance from ${esc(m.n+', '+b.n)}</span></button>`:''}</div></li>`}).join('');
+  const none=`<p>${m.z?'No open branch found.':'No fixed location found. It may sell online, from home or at events.'} Check the Pocket app before you go.</p>`;
   const show=!inMap&&hasPin(m)?`<div class="go"><button type="button" data-show="${m._i}">Show on map</button></div>`:'';
   return `<div class="det">${bs.length?`<p>Branches found online. Check the Pocket app before you go.</p>${show}<ul class="br">${li}</ul>`:none}${m.c===UN?'':`<p class="hint">How the category was decided: ${esc(m.s)}</p>`}</div>`;
 }
@@ -113,7 +113,7 @@ function startMap(){
     .on('clusterclick',e=>{const ps=e.layer.getAllChildMarkers().map(k=>k.p),b=e.layer.getBounds();if(b.getNorthWest().distanceTo(b.getSouthEast())<60)pickMany(ps)})
     .on('click',e=>pickOne(e.layer.p));
   rest=group('rest','');hot=group('hot','hot');
-  for(const p of ALL){p.k=L.marker([p.b.y,p.b.x],{title:p.m.n+', '+p.b.n,icon:icon('')});p.k.p=p}
+  for(const p of ALL){p.k=L.marker([p.b.y,p.b.x],{title:p.m.n+', '+p.b.n+(p.b.p?' (approximate)':''),icon:icon('')});p.k.p=p}
   map.fitBounds(bounds(ALL),{animate:false});
   /* The hint is for people who drag with one finger. Once two fingers are used, it never returns */
   if(touch){let t,learned=false;const h=$('twoFingers');
@@ -145,12 +145,12 @@ function plan(){
   }
   const name=list.length===1?list[0].n:'';
   if(!pins.length){
-    if(!off.length)return{pins,look:null,say:(name?name+': ':'')+'Location unknown.'};
+    if(!off.length)return{pins,look:null,say:(name?name+': ':'')+'No fixed location found.'};
     const areas=new Set(off.flatMap(b=>b._a)),look=ALL.filter(p=>p.b._a.some(a=>areas.has(a)));
     return{pins,look:look.length?look:null,say:(name?name+(areas.size?' is in '+[...areas].join(', '):'')+'. ':'')+'Exact location unknown.'};
   }
   if(name)return{pins,look:pins,say:!off.length?`${name}: ${pins.length===1?'1 branch, shown on the map':pins.length+' branches, all with pins'}.`:`${name}: ${one(pins.length,'branch has a pin','branches have pins')}, ${off.length} ${off.length===1?'does':'do'} not.`};
-  return{pins,look:pins,say:`${one(pins.length,'pin','pins')} for ${one(who,'merchant','merchants')}.`+(off.length?` ${one(off.length,'branch has','branches have')} no pin.`:'')+(lost?` ${one(lost,'merchant has','merchants have')} no known location.`:'')};
+  return{pins,look:pins,say:`${one(pins.length,'pin','pins')} for ${one(who,'merchant','merchants')}.`+(off.length?` ${one(off.length,'branch has','branches have')} no pin.`:'')+(lost?` ${one(lost,'merchant has','merchants have')} no fixed location found.`:'')};
 }
 function drawMap(){
   const p=plan();$('mapNote').textContent=p.say;
