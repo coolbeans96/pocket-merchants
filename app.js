@@ -115,8 +115,10 @@ function startMap(){
   rest=group('rest','');hot=group('hot','hot');
   for(const p of ALL){p.k=L.marker([p.b.y,p.b.x],{title:p.m.n+', '+p.b.n,icon:icon('')});p.k.p=p}
   map.fitBounds(bounds(ALL),{animate:false});
-  if(touch){let t;const h=$('twoFingers');
-    $('map').addEventListener('touchmove',e=>{const s=e.touches.length===1;h.classList.toggle('show',s);clearTimeout(t);if(s)t=setTimeout(()=>h.classList.remove('show'),900)},{passive:true})}
+  /* The hint is for people who drag with one finger. Once two fingers are used, it never returns */
+  if(touch){let t,learned=false;const h=$('twoFingers');
+    $('map').addEventListener('touchstart',e=>{if(e.touches.length>1){learned=true;h.classList.remove('show')}},{passive:true});
+    $('map').addEventListener('touchmove',e=>{if(learned)return;const s=e.touches.length===1;h.classList.toggle('show',s);clearTimeout(t);if(s)t=setTimeout(()=>h.classList.remove('show'),900)},{passive:true})}
 }
 const bounds=l=>L.latLngBounds(l.map(p=>p.b?[p.b.y,p.b.x]:[p.y,p.x]));
 function fit(l,animate=false){
