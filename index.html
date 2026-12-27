@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pocket merchants</title>
+<meta name="description" content="Unofficial list and map of places in Brunei that accept Pocket.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0b2c78">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/b612-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-view="list">
+<header class="hero"><svg id="lights" aria-hidden="true"></svg><div class="w">
+<h1>Pocket merchants</h1>
+<p>Places in Brunei that accept Pocket<br>Unofficial<span id="date"></span></p>
+<button id="rulesBtn" type="button" aria-expanded="false" aria-controls="rules">Promo rules</button>
+</div></header>
+<section id="rules" hidden aria-labelledby="rh"><div class="w">
+<h2 id="rh">Pocket Full of Miles rules</h2>
+<p>1 October 2026 to 30 September 2027</p>
+<table><thead><tr><th scope="col">Tier</th><th scope="col">Check-ins a month</th><th scope="col">Spend a month</th><th scope="col">Miles per BND 1</th></tr></thead>
+<tbody><tr><td>1</td><td>5</td><td>BND 50</td><td>0.5</td></tr><tr><td>2</td><td>15</td><td>BND 250</td><td>0.8</td></tr><tr><td>3</td><td>30</td><td>BND 1,000</td><td>1</td></tr></tbody></table>
+<ul><li>Meet both conditions in the same calendar month.</li><li>If check-ins and spend reach different tiers, the lower tier applies.</li><li>One check-in per branch per day, with no minimum spend.</li></ul>
+<button class="plain" id="rulesClose" type="button">Close rules</button>
+</div></section>
+<div class="bar"><div class="w">
+<div class="find" role="search"><label class="sr" for="q">Search by name, area or food</label><input id="q" type="search" placeholder="Name, area or food" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button id="qx" type="button" aria-label="Clear search" hidden>&times;</button></div>
+<div class="acts"><div class="seg" role="group" aria-label="View"><button id="vList" type="button" aria-pressed="true">List</button><button id="vMap" type="button" aria-pressed="false">Map</button></div><button id="nearBtn" class="act" type="button" aria-pressed="false">Near me</button><button id="fBtn" class="act" type="button" aria-expanded="false" aria-controls="filters">Filters</button></div>
+</div></div>
+<section id="nearBox" class="sheet" hidden aria-label="Choose an area"><div class="w">
+<div><p id="nearMsg" role="status"></p><label for="nArea">Sort by distance from</label><select id="nArea"></select></div>
+</div></section>
+<section id="filters" class="sheet" hidden aria-label="Filters"><div class="w">
+<div><label for="fArea">Area</label><select id="fArea"></select></div>
+<div><label for="fNear">Sort by distance from</label><select id="fNear"></select><p class="hint">Or open a merchant and tap "Near here".</p></div>
+<div><label for="fSrc">How the category was decided</label><select id="fSrc"></select></div>
+<fieldset><legend>Food type</legend><div id="foods"></div></fieldset>
+<button class="plain" id="fDone" type="button">Show results</button>
+</div></section>
+<main class="w">
+<div id="sum"><div><p id="count" aria-live="polite">Loading merchants</p><div id="gaps"></div></div><button class="plain" id="clear" type="button" hidden>Clear all</button></div>
+<noscript><p>Turn on JavaScript to see the list and map.</p></noscript>
+<div id="panes">
+<div id="listPane"></div>
+<section id="mapPane" aria-label="Map">
+<p id="mapNote" aria-live="polite"></p>
+<div id="mapbox"><div id="map"></div><div class="zoom"><button id="zi" type="button" aria-label="Zoom in">+</button><button id="zo" type="button" aria-label="Zoom out">&minus;</button><button id="zr" type="button" aria-label="Show all of Brunei">All</button></div><p id="twoFingers" aria-hidden="true">Use two fingers to move the map</p></div>
+<p class="hint" id="tileNote" hidden>Street map images did not load. Pins and search still work.</p>
+<div id="pick" aria-live="polite"></div>
+<p class="hint">Branches found online. Check the Pocket app before you go.</p>
+</section>
+</div>
+</main>
+<footer><div class="w">
+<p>Unofficial list. Not made or checked by Pocket, BIBD or Royal Brunei. Merchants, branches and categories may be out of date.</p>
+<p>Distances are straight lines. For an area, they start from the middle of its pins. Header outline from OpenStreetMap contributors. Some locations from Overture Maps.</p>
+<h2>Privacy</h2>
+<p>This site has no accounts, cookies or tracking, and does not save your searches. If you tap "Near me", your location stays in your browser and is forgotten when you close the page.</p>
+<p>Map images come from OpenStreetMap, which sees your IP address and the map area you are viewing. Google Maps links open Google's site.</p>
+</div></footer>
+<script src="vendor/leaflet.js" defer></script>
+<script src="vendor/leaflet.markercluster.js" defer></script>
+<script src="outline.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>
