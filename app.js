@@ -67,7 +67,7 @@ function row(m,isOpen,showCat){
 }
 function branch(m,b,i){
   const at=[b.b,b.a].filter(x=>x&&x!==b.n).join(', '),sr=esc(m.n+', '+b.n);
-  return `<strong>${esc(b.n)}</strong>${at?`<span>${esc(at)}</span>`:''}${b.k?'<span class="ok">Confirmed in the Pocket app</span>':''}${b.p?'<span>Approximate pin: marks the building, not the shop</span>':''}${b.h?'<span>May be a home. Contact them before you visit</span>':''}${b.o?'':'<span>Location not recently checked</span>'}<div class="go">${/^https:\/\//.test(b.u||'')?`<a href="${esc(b.u)}" target="_blank" rel="noopener noreferrer">${b.x&&!b.p?'Open':'Search'} Google Maps<span class="sr"> for ${sr}</span></a>`:''}${b.x?`<button type="button" data-near="${m._i},${i}">Sort list from here<span class="sr">: ${sr}</span></button>`:''}</div>`;
+  return `<strong>${esc(b.n)}</strong>${at?`<span>${esc(at)}</span>`:''}${b.k?'<span class="ok">Confirmed in the Pocket app</span>':''}${b.p?'<span>Approximate pin: marks the building, not the shop</span>':''}${b.h?'<span>May be a home. Contact them before you visit</span>':''}${b.o?'':'<span>Location not recently checked</span>'}<div class="go">${/^https:\/\//.test(b.u||'')?`<a href="${esc(b.u)}" data-maps="${m._i}" target="_blank" rel="noopener noreferrer">${b.x&&!b.p?'Open':'Search'} Google Maps<span class="sr"> for ${sr}</span></a>`:''}${b.x?`<button type="button" data-near="${m._i},${i}">Sort list from here<span class="sr">: ${sr}</span></button>`:''}</div>`;
 }
 function detail(m){
   const bs=(m.b||[]).map((b,i)=>[b,i]);
@@ -205,7 +205,7 @@ const settle=()=>{clearTimeout(skipTimer);skip=0;const f=next;next=null;f?.()};
 function goBack(){const n=at-steps();if(n<1)return;at-=n;skip=1;clearTimeout(skipTimer);skipTimer=setTimeout(settle,600);history.go(-n)}
 function openCard(ps,deeper){
   if(skip){next=()=>openCard(ps,deeper);return}
-  before=null;
+  before=null;if(ps.length===1)tally('merchant: '+ps[0].m.n);
   if(deeper||!depth){cards=[...cards.slice(0,depth),ps];depth++;push()}
   else{cards=[ps];depth=1;goBack()}
   drawCard();
@@ -303,7 +303,7 @@ $('fDone').onclick=()=>{filtersOpen(false);top0();$('fBtn').focus({preventScroll
 $('mapBtn').onclick=()=>showMap(document.body.classList.contains('nomap'));
 /* Several categories can be on at once. "All" turns them off */
 const catRows=[$('cats'),$('mapCats')];
-for(const el of catRows)el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=b.dataset.k;if(!c)S.cats.clear();else if(!S.cats.delete(c))S.cats.add(c);sync();change(true)};
+for(const el of catRows)el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=b.dataset.k;if(!c)S.cats.clear();else if(!S.cats.delete(c)){S.cats.add(c);tally('category: '+shortName(c))}sync();change(true)};
 /* The category row fades on a side only while there are more buttons that way */
 const strip=document.querySelector('.kinds .w');
 function fadeRow(){const x=strip.scrollLeft,end=strip.scrollWidth-strip.clientWidth;strip.classList.toggle('more-l',x>2);strip.classList.toggle('more-r',x<end-2)}
@@ -331,6 +331,7 @@ function noLocation(t){filtersOpen(false);$('nearBox').hidden=false;$('nearMsg')
 $('nearBtn').onclick=()=>{
   if(asking)return;
   if(S.near?.me){S.near=null;sync();change();return}
+  tally('near me');
   if(!navigator.geolocation)return noLocation('This browser cannot share a location. Choose an area instead.');
   asking=true;$('nearBtn').textContent='Finding you';
   const done=()=>{asking=false;$('nearBtn').textContent='Near me'};
@@ -348,10 +349,13 @@ document.querySelector('main').addEventListener('click',e=>{const b=e.target.clo
     /* The name stays where it was tapped, even when a long list above it closes */
     const h=document.querySelector(`[data-c="${i}"]`);if(h){h.focus({preventScroll:true});scrollBy(0,h.getBoundingClientRect().top-y)}}
   else if(b.dataset.m!=null){const m=D[+b.dataset.m],o=b.getAttribute('aria-expanded')!=='true',li=b.closest('.m');b.setAttribute('aria-expanded',o);li.classList.toggle('on',o);
-    if(o){li.insertAdjacentHTML('beforeend',detail(m));openRows.add(m._i);showRow(m)}else{li.querySelector('.det')?.remove();openRows.delete(m._i);hideRow(m)}}
+    if(o){li.insertAdjacentHTML('beforeend',detail(m));openRows.add(m._i);showRow(m);tally('merchant: '+m.n)}else{li.querySelector('.det')?.remove();openRows.delete(m._i);hideRow(m)}}
   else if(b.dataset.show!=null){showMap(true);showRow(D[+b.dataset.show]);const r=$('mapbox').getBoundingClientRect(),h=barBox().offsetHeight;if(r.top<h-5||r.bottom>innerHeight)scrollBy(0,r.top-h)}
   else if(b.dataset.near){if(full){depth=0;drawCard();expand(false)}const [i,j]=b.dataset.near.split(',').map(Number),m=D[i],p=m.b[j];Object.assign(S,{q:'',near:{x:p.x,y:p.y,label:m.n+(p.n&&p.n!=='Branch'?', '+p.n:'')}});sync();change()}
   else if(b.id==='moreBtn'){shown+=60;draw()}});
+
+/* Google Maps links, in the list and on the card. auxclick is the middle button, which opens a new tab */
+for(const t of ['click','auxclick'])document.addEventListener(t,e=>{const a=e.button<2&&e.target.closest?.('[data-maps]');if(a)tally('google maps: '+D[+a.dataset.maps].n)});
 
 /* Start ------------------------------------------------------------------- */
 async function start(){
