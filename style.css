@@ -164,6 +164,8 @@ body{overflow-anchor:none;--map:clamp(190px,37vh,340px)}
 .logo{flex:none;width:48px;height:48px;margin:-2px 0;padding:2px;border-radius:10px}.logo img{display:block;width:44px;height:44px;border-radius:50%}
 @media(prefers-color-scheme:light){.logo img{mix-blend-mode:multiply}}
 @media(prefers-color-scheme:dark){.logo{background:#fff}}
+/* In the list of pins close together, an icon takes the same width as a logo so the names line up */
+#card .rows .logo{margin:0}#card .rows .bd{margin:0 8px}
 #card .hd+.hd{margin-top:6px}
 #card .hint{font-size:13.5px}
 .close,.back,.rest{display:flex;align-items:center;gap:6px;border:0;background:none;padding:0;color:var(--link);font-size:15px}
