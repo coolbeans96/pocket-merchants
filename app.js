@@ -64,7 +64,7 @@ function row(m,isOpen,showCat){
 }
 function branch(m,b,i){
   const at=[b.b,b.a].filter(x=>x&&x!==b.n).join(', '),sr=esc(m.n+', '+b.n);
-  return `<strong>${esc(b.n)}</strong>${at?`<span>${esc(at)}</span>`:''}${b.k?'<span class="ok">Confirmed in the Pocket app</span>':''}${b.o?'':'<span>Location not recently checked</span>'}<div class="go">${/^https:\/\//.test(b.u||'')?`<a href="${esc(b.u)}" target="_blank" rel="noopener noreferrer">${b.x?'Open':'Search'} Google Maps<span class="sr"> for ${sr}</span></a>`:''}${b.x?`<button type="button" data-near="${m._i},${i}">Near here<span class="sr">: sort by distance from ${sr}</span></button>`:''}</div>`;
+  return `<strong>${esc(b.n)}</strong>${at?`<span>${esc(at)}</span>`:''}${b.k?'<span class="ok">Confirmed in the Pocket app</span>':''}${b.o?'':'<span>Location not recently checked</span>'}<div class="go">${/^https:\/\//.test(b.u||'')?`<a href="${esc(b.u)}" target="_blank" rel="noopener noreferrer">${b.x?'Open':'Search'} Google Maps<span class="sr"> for ${sr}</span></a>`:''}${b.x?`<button type="button" data-near="${m._i},${i}">Sort list from here<span class="sr">: ${sr}</span></button>`:''}</div>`;
 }
 function detail(m){
   const bs=(m.b||[]).map((b,i)=>[b,i]);
@@ -101,7 +101,7 @@ function draw(){
 
 /* Map --------------------------------------------------------------------- */
 /* From this zoom level on, every merchant has its own pin. Below it, close pins join into numbered circles */
-const SPLIT=15,TOUCHING=()=>map.getZoom()<16?17:20;
+const HOME=7,SPLIT=15,TOUCHING=()=>map.getZoom()<16?17:20;
 let map=null,group,hot,meMark=null,stale=true,before=null,after=null;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const wide=matchMedia('(min-width:1000px)');
@@ -126,12 +126,17 @@ function startMap(){
   /* Pins are a little smaller until streets are readable, so fewer of them overlap */
   map.on('zoomend',()=>$('map').classList.toggle('far',map.getZoom()<16));
   map.on('click',closeCard);
-  whole(false);
+  home(false);
 }
 const bounds=l=>L.latLngBounds(l.map(p=>p.b?[p.b.y,p.b.x]:[p.y,p.x]));
 const whole=animate=>map.fitBounds(bounds(ALL),{animate,padding:[8,8]});
+/* The first view: the busiest part of the country, around the middle of all pins. "Whole map" shows the rest */
+function home(animate){
+  const mid=k=>ALL.map(p=>p.b[k]).sort((a,b)=>a-b)[ALL.length>>1],c={x:mid('x'),y:mid('y')};
+  map.fitBounds(bounds(ALL.filter(p=>km(p.b,c)<HOME)),{animate,paddingTopLeft:[62,4],paddingBottomRight:[4,4]});
+}
 function fit(l,animate=false){
-  if(l===ALL)return whole(animate);
+  if(l===ALL)return home(animate);
   map.fitBounds(bounds(l),{animate,paddingTopLeft:[70,50],paddingBottomRight:[30,34],maxZoom:16});
 }
 /* Where the map should look for this search */
@@ -263,6 +268,11 @@ $('fBtn').onclick=()=>filtersOpen($('filters').hidden);
 $('fDone').onclick=()=>{filtersOpen(false);top0();$('fBtn').focus({preventScroll:true})};
 $('mapBtn').onclick=()=>showMap(document.body.classList.contains('nomap'));
 $('cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=b.dataset.k;S.cat=S.cat===c?'':c;sync();change(true)};
+/* The category row fades on a side only while there are more buttons that way */
+const strip=document.querySelector('.kinds .w');
+function fadeRow(){const x=strip.scrollLeft,end=strip.scrollWidth-strip.clientWidth;strip.classList.toggle('more-l',x>2);strip.classList.toggle('more-r',x<end-2)}
+strip.addEventListener('scroll',fadeRow,{passive:true});
+for(const el of [strip,$('cats')])new ResizeObserver(fadeRow).observe(el);
 let timer=0;
 $('q').oninput=e=>{S.q=e.target.value;$('qx').hidden=!S.q;clearTimeout(timer);timer=setTimeout(change,S.q?WAIT:0)};
 $('q').onkeydown=e=>{if(e.key==='Enter'){change();e.target.blur()}};
@@ -296,7 +306,9 @@ $('nearBtn').onclick=()=>{
   {timeout:12000,maximumAge:60000});
 };
 document.querySelector('main').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.c!=null){const i=+b.dataset.c,k=filtered()?'x'+i:i;open.has(k)?open.delete(k):open.add(k);draw();document.querySelector(`[data-c="${i}"]`)?.focus({preventScroll:true})}
+  if(b.dataset.c!=null){const i=+b.dataset.c,k=filtered()?'x'+i:i,y=b.getBoundingClientRect().top;open.has(k)?open.delete(k):open.add(k);draw();
+    /* The name stays where it was tapped, even when a long list above it closes */
+    const h=document.querySelector(`[data-c="${i}"]`);if(h){h.focus({preventScroll:true});scrollBy(0,h.getBoundingClientRect().top-y)}}
   else if(b.dataset.m!=null){const m=D[+b.dataset.m],o=b.getAttribute('aria-expanded')!=='true',li=b.closest('.m');b.setAttribute('aria-expanded',o);li.classList.toggle('on',o);
     if(o){li.insertAdjacentHTML('beforeend',detail(m));openRows.add(m._i);showRow(m)}else{li.querySelector('.det')?.remove();openRows.delete(m._i);hideRow(m)}}
   else if(b.dataset.show!=null){showMap(true);showRow(D[+b.dataset.show]);const r=$('mapbox').getBoundingClientRect(),h=barBox().offsetHeight;if(r.top<h-5||r.bottom>innerHeight)scrollBy(0,r.top-h)}
