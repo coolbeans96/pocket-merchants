@@ -58,6 +58,9 @@ const pinsOf=bs=>bs.filter(b=>b.x).map(b=>b._p);
 const hasPin=m=>pinsOf(m.b||[]).length>0;
 /* A filled badge looks like the pin on the map. An outlined one means there is no pin */
 const badge=(m,pin)=>`<span class="bd ${tone(m.c)}${pin?' has':''}">${pic(m.c)}</span>`;
+/* Logos show only on a merchant's card. The logos belong to the businesses.
+   To remove one, delete its picture from the logos folder: the card then shows the category icon again. */
+const logo=m=>m.l?`<span class="logo"><img src="logos/${esc(m.l)}" alt="" width="44" height="44"></span>`:badge(m,true);
 function row(m,isOpen,showCat){
   const d=nearest(m),nt=[m.f,m.t].filter(Boolean).join('. '),pin=pinsOf(m._b).length>0;
   return `<li class="m${isOpen?' on':''}"><button class="open" type="button" data-m="${m._i}" aria-expanded="${!!isOpen}">${badge(m,pin)}<span class="tx"><span class="nm">${esc(m.n)}</span>${showCat?`<span class="ar">${esc(catName(m.c))}</span>`:''}<span class="ar">${esc(areaText(m))}</span>${nt?`<span class="nt">${esc(nt)}</span>`:''}${m.w?`<span class="wn">${esc(m.w)}</span>`:''}</span>${d<Infinity?`<span class="km">${dist(d)}</span>`:pin?'':`<span class="no">${hasPin(m)?'No pin here':'No pin'}</span>`}</button>${isOpen?detail(m):''}</li>`;
@@ -221,7 +224,8 @@ function drawCard(){
   if(ps.length>1)c.innerHTML=`<div class="hd"><h2 id="cardName">${ps.length} pins here</h2>${close}</div><ul class="rows">${ps.map((p,i)=>`<li class="m"><button class="open" type="button" data-pick="${i}">${badge(p.m,true)}<span class="tx"><span class="nm">${esc(p.m.n)}</span><span class="ar">${esc([shortName(p.m.c),p.b.n==='Branch'?'':p.b.n].filter(Boolean).join(', '))}</span></span></button></li>`).join('')}</ul>`;
   else{
     const {m,b,i}=ps[0],more=(m.b||[]).length-1,nt=[m.f,m.t].filter(Boolean).join('. ');
-    c.innerHTML=`${depth>1?`<div class="hd"><button class="back" type="button" data-back>${BACK}Back to ${cards[0].length} pins</button>${close}</div>`:''}<div class="hd">${badge(m,true)}<div class="tx"><h2 id="cardName">${esc(m.n)}</h2><span class="ar">${esc(catName(m.c))}</span></div>${depth>1?'':close}</div>${nt?`<p class="nt">${esc(nt)}</p>`:''}${m.w?`<p class="wn">${esc(m.w)}</p>`:''}<div class="br"><div>${branch(m,b,i)}</div></div>${more?`<button class="rest" type="button" data-rest aria-expanded="false"><i class="chev"></i>${one(more,'other branch','other branches')}</button><ul class="br" hidden>${m.b.map((b,j)=>j===i?'':`<li>${branch(m,b,j)}</li>`).join('')}</ul>`:''}<p class="hint">Found online. Check the Pocket app before you go.</p>`;
+    c.innerHTML=`${depth>1?`<div class="hd"><button class="back" type="button" data-back>${BACK}Back to ${cards[0].length} pins</button>${close}</div>`:''}<div class="hd">${logo(m)}<div class="tx"><h2 id="cardName">${esc(m.n)}</h2><span class="ar">${esc(catName(m.c))}</span></div>${depth>1?'':close}</div>${nt?`<p class="nt">${esc(nt)}</p>`:''}${m.w?`<p class="wn">${esc(m.w)}</p>`:''}<div class="br"><div>${branch(m,b,i)}</div></div>${more?`<button class="rest" type="button" data-rest aria-expanded="false"><i class="chev"></i>${one(more,'other branch','other branches')}</button><ul class="br" hidden>${m.b.map((b,j)=>j===i?'':`<li>${branch(m,b,j)}</li>`).join('')}</ul>`:''}<p class="hint">Found online. Check the Pocket app before you go.</p>`;
+    const pic=c.querySelector('.logo img');if(pic)pic.onerror=()=>pic.parentNode.outerHTML=badge(m,true);
   }
   c.scrollTop=0;
   /* Keep the pin visible: beside the map the card moves to the other half, on phones only the page header scrolls away */
