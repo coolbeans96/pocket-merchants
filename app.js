@@ -64,12 +64,12 @@ function row(m,isOpen,showCat){
 }
 function branch(m,b,i){
   const at=[b.b,b.a].filter(x=>x&&x!==b.n).join(', '),sr=esc(m.n+', '+b.n);
-  return `<strong>${esc(b.n)}</strong>${at?`<span>${esc(at)}</span>`:''}${b.k?'<span class="ok">Confirmed in the Pocket app</span>':''}${b.o?'':'<span>Location not recently checked</span>'}<div class="go">${/^https:\/\//.test(b.u||'')?`<a href="${esc(b.u)}" target="_blank" rel="noopener noreferrer">${b.x?'Open':'Search'} Google Maps<span class="sr"> for ${sr}</span></a>`:''}${b.x?`<button type="button" data-near="${m._i},${i}">Sort list from here<span class="sr">: ${sr}</span></button>`:''}</div>`;
+  return `<strong>${esc(b.n)}</strong>${at?`<span>${esc(at)}</span>`:''}${b.k?'<span class="ok">Confirmed in the Pocket app</span>':''}${b.p?'<span>Approximate pin: marks the building, not the shop</span>':''}${b.h?'<span>May be a home. Contact them before you visit</span>':''}${b.o?'':'<span>Location not recently checked</span>'}<div class="go">${/^https:\/\//.test(b.u||'')?`<a href="${esc(b.u)}" target="_blank" rel="noopener noreferrer">${b.x&&!b.p?'Open':'Search'} Google Maps<span class="sr"> for ${sr}</span></a>`:''}${b.x?`<button type="button" data-near="${m._i},${i}">Sort list from here<span class="sr">: ${sr}</span></button>`:''}</div>`;
 }
 function detail(m){
   const bs=(m.b||[]).map((b,i)=>[b,i]);
   if(S.near)bs.sort((a,b)=>(a[0].x?km(a[0],S.near):1e9)-(b[0].x?km(b[0],S.near):1e9));
-  const none=`<p>${m.z?'No open branch found.':'No location listed.'} Check the Pocket app before you go.</p>`;
+  const none=`<p>${m.z?'No open branch found.':'No location listed. It may sell online, from home or at events.'} Check the Pocket app before you go.</p>`;
   const show=hasPin(m)?`<div class="go toMap"><button type="button" data-show="${m._i}">Show on map</button></div>`:'';
   return `<div class="det">${bs.length?`<p>Branches found online. Check the Pocket app before you go.</p>${show}<ul class="br">${bs.map(x=>`<li>${branch(m,...x)}</li>`).join('')}</ul>`:none}${m.c===UN?'':`<p class="hint">How the category was decided: ${esc(m.s)}</p>`}</div>`;
 }
@@ -108,7 +108,7 @@ const wide=matchMedia('(min-width:1000px)');
 const mapVisible=()=>$('mapbox').clientWidth>0;
 const icon=(cls,html,size)=>L.divIcon({className:'dot '+cls,html:`<i>${html}</i>`,iconSize:[size,size]});
 const pinIcon=p=>icon('one '+tone(p.m.c),pic(p.m.c),32),hotIcon=p=>icon('hot',pic(p.m.c),44);
-const pinName=p=>p.m.n+(p.b.n==='Branch'?'':', '+p.b.n);
+const pinName=p=>p.m.n+(p.b.n==='Branch'?'':', '+p.b.n)+(p.b.p?' (approximate)':'');
 function startMap(){
   if(map||!window.L||!L.markerClusterGroup||!mapVisible())return;
   map=L.map('map',{zoomControl:false,maxZoom:19,minZoom:8,zoomAnimation:!calm,fadeAnimation:!calm,markerZoomAnimation:!calm});
