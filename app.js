@@ -67,16 +67,35 @@ function slips(q,ws){
 }
 /* Longer searches may have more slips. Under 4 letters almost anything is close, so nothing is suggested */
 const allowed=n=>n<4?0:n<5?1.25:n<8?1.75:n<13?2.75:3.75;
-const findAs=t=>{const was=S.q;S.q=t;const r=match();S.q=was;return r};
+/* Runs f as if this were the search and these the chosen categories */
+const as=(q,chosen,f)=>{const was=[S.q,S.cats];S.q=q;S.cats=chosen;const r=f();[S.q,S.cats]=was;return r};
+const findAs=t=>as(t,S.cats,match);
+/* Category names. A search looks only at merchants, so "pharmacy" would find nothing and "restaurant" only the names with that word.
+   A word from a category's name offers that category, also together with a place: "cafe kiulap".
+   whole: the search has the full word. The start of one, such as "pharm", is offered only when nothing else is found */
+const stem=w=>w.replace(/ies$/,'y').replace(/(.{3})s$/,'$1');
+const catWords=c=>[...new Set(words(c+' '+shortName(c)))].filter(w=>w.length>2&&w!=='and'&&w!=='etc').map(stem);
+function catHits(){
+  const qs=words(S.q).filter(w=>w!=='and'),out=[];
+  for(const c of cats){
+    if(c===UN||S.cats.has(c))continue;
+    const own=catWords(c),rest=qs.filter(w=>!own.includes(stem(w))).join(' '),whole=qs.length>0&&(!rest||rest.split(' ').length<qs.length&&!!as(rest,S.cats,findPlace));
+    if(!whole&&!(qs.length===1&&rest.length>2&&own.some(w=>w.startsWith(rest))))continue;
+    const q=whole?rest:'',n=as(q,new Set([c]),match).length;
+    if(n)out.push({c,q,n,whole});
+  }
+  return out;
+}
 function guesses(){
   const qs=words(S.q),q=plain(qs).join(''),max=allowed(q.length),out=[];
   if(!max)return out;
   /* Only merchants that pass the chosen categories and filters, and areas, buildings and foods that lead to some of those */
-  const pool=findAs(''),seen=new Set(),add=(d,t,m,kind)=>{if(d<=max&&!seen.has(clean(t))){seen.add(clean(t));out.push({d,t,m,kind})}};
+  const pool=findAs(''),seen=new Set(),add=(d,t,m,kind,c)=>{if(d<=max&&!seen.has(clean(t))){seen.add(clean(t));out.push({d,t,m,kind,c})}};
   for(const m of pool)add(slips(q,plain(m._n)),m.n,m);
   /* Short searches are too often close to a building: "subway" to Sunway Centre */
   for(const p of places.values())if(p.area||q.length>7)add(slips(q,plain(words(p.name))),p.name,null,p.area?'Area':'Building');
   for(const f of new Set(pool.map(m=>m.f).filter(Boolean)))add(slips(q,plain(words(f))),f,null,'Food');
+  for(const c of cats)if(c!==UN&&!S.cats.has(c))add(Math.min(...catWords(c).map(w=>slips(q,[w]))),c,null,'Category',c);
   /* Several words, such as a name and an area: correct each word that starts no known word */
   if(!out.length&&qs.length>1){
     const known=new Set(pool.flatMap(m=>[m._n,...m._t,...m._b.flatMap(b=>b._w)]).flat()),fixed=qs.map(w=>{
@@ -88,7 +107,7 @@ function guesses(){
   out.sort((a,b)=>a.d-b.d||a.t.length-b.t.length);
   /* "Burgers" already leads to "Burgers and chicken" */
   const covered=(g,i)=>out.slice(0,i).some(h=>!h.m&&clean(g.t).startsWith(clean(h.t)));
-  return out.filter((g,i)=>g.d<=out[0].d+.75&&(g.m||!covered(g,i)&&(g.n=findAs(g.t).length))).slice(0,4);
+  return out.filter((g,i)=>g.d<=out[0].d+.75&&(g.m||!covered(g,i)&&(g.n=g.c?as('',new Set([g.c]),match).length:findAs(g.t).length))).slice(0,4);
 }
 const km=(a,b)=>Math.hypot((a.x-b.x)*110.9,(a.y-b.y)*110.6);
 const dist=d=>d<1?Math.max(10,Math.round(d*100)*10)+' m':d.toFixed(1)+' km';
@@ -109,8 +128,12 @@ function row(m,isOpen,showCat){
   return `<li class="m${isOpen?' on':''}"><button class="open" type="button" data-m="${m._i}" aria-expanded="${!!isOpen}">${logo(m,pin)}<span class="tx"><span class="nm">${esc(m.n)}</span>${showCat?`<span class="ar">${esc(catName(m.c))}</span>`:''}<span class="ar">${esc(areaText(m))}</span>${nt?`<span class="nt">${esc(nt)}</span>`:''}${m.w?`<span class="wn">${esc(m.w)}</span>`:''}</span>${d<Infinity?`<span class="km">${dist(d)}</span>`:pin?'':`<span class="no">${hasPin(m)?'No pin here':'No pin'}</span>`}</button>${isOpen?detail(m):''}</li>`;
 }
 const LOOK='<span class="bd look"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5.5 5.5"/></svg></span>';
+/* Tapping this chooses the category, and keeps only the place of the search */
+const catRow=h=>`<li class="m"><button class="open" type="button" data-cat="${esc(h.c)}" data-rest-q="${esc(h.q||'')}"><span class="bd has ${tone(h.c)}">${pic(h.c)}</span><span class="tx"><span class="nm">${esc(h.c)}</span><span class="ar">Category, ${one(h.n,'merchant','merchants')}${h.q?` for "${esc(h.q)}"`:''}</span></span></button></li>`;
+/* The same above a list of matches, as one line that does not look like a heading of that list */
+const allRow=h=>`<li class="m"><button class="open" type="button" data-cat="${esc(h.c)}" data-rest-q="${esc(h.q)}"><span class="bd has ${tone(h.c)}">${pic(h.c)}</span><span class="tx">See all ${h.n} in ${esc(shortName(h.c))}${h.q?` for "${esc(h.q)}"`:''}</span><i class="chev"></i></button></li>`;
 /* A close match looks like a row, but tapping it searches for it */
-const guessRow=g=>`<li class="m"><button class="open" type="button" data-try="${esc(g.t)}"${g.m?` data-i="${g.m._i}"`:''}>${g.m?logo(g.m,hasPin(g.m)):LOOK}<span class="tx"><span class="nm">${esc(g.t)}</span><span class="ar">${esc(g.m?catName(g.m.c):[g.kind,one(g.n,'merchant','merchants')].filter(Boolean).join(', '))}</span>${g.m?`<span class="ar">${esc(areaText(g.m))}</span>`:''}</span></button></li>`;
+const guessRow=g=>g.c?catRow(g):`<li class="m"><button class="open" type="button" data-try="${esc(g.t)}"${g.m?` data-i="${g.m._i}"`:''}>${g.m?logo(g.m,hasPin(g.m)):LOOK}<span class="tx"><span class="nm">${esc(g.t)}</span><span class="ar">${esc(g.m?catName(g.m.c):[g.kind,one(g.n,'merchant','merchants')].filter(Boolean).join(', '))}</span>${g.m?`<span class="ar">${esc(areaText(g.m))}</span>`:''}</span></button></li>`;
 function branch(m,b,i){
   const at=[b.b,b.a].filter(x=>x&&x!==b.n).join(', '),sr=esc(m.n+', '+b.n);
   return `<strong>${esc(b.n)}</strong>${at?`<span>${esc(at)}</span>`:''}${b.k?'<span class="ok">Confirmed in the Pocket app</span>':''}${b.p?'<span>Approximate pin: marks the building, not the shop</span>':''}${b.h?'<span>May be a home. Contact them before you visit</span>':''}${b.o?'':'<span>Location not recently checked</span>'}<div class="go">${/^https:\/\//.test(b.u||'')?`<a href="${esc(b.u)}" target="_blank" rel="noopener noreferrer">${b.x&&!b.p?'Open':'Search'} Google Maps<span class="sr"> for ${sr}</span></a>`:''}${b.x?`<button type="button" data-near="${m._i},${i}">Sort list from here<span class="sr">: ${sr}</span></button>`:''}</div>`;
@@ -132,6 +155,7 @@ function draw(){
   const f=filtered(),g=[];
   if(S.area){const n=match('area').filter(m=>!m.a).length;if(n)g.push(one(n,'more merchant has','more merchants have')+' no known area, so '+(n===1?'it is':'they are')+' not included.')}
   if(S.food){const n=match('food').filter(m=>!m.f&&/^(Rest|Cafes)/.test(m.c)).length;if(n)g.push(one(n,'more restaurant or cafe has','more restaurants and cafes have')+' no food type listed.')}
+  const hits=S.q.trim()?catHits():[];
   res=match();
   $('count').textContent=S.near?one(res.length,'merchant','merchants')+', nearest to '+S.near.label:f?one(res.length,'merchant matches','merchants match'):one(res.length,'merchant accepts','merchants accept')+' Pocket';
   const pin=res.filter(m=>pinsOf(m._b).length).length,no=res.length-pin;
@@ -142,8 +166,11 @@ function draw(){
   const n=[S.area,S.food,S.near&&!S.near.me].filter(Boolean).length;$('fBtn').textContent=n?`Filters (${n})`:'Filters';
   for(const b of ['nearBtn','nearFull'])$(b).setAttribute('aria-pressed',!!S.near?.me);
   $('fDone').textContent='Show '+one(res.length,'merchant','merchants');
-  const close=res.length?[]:guesses();
-  if(close.length){
+  const offer=hits.filter(h=>h.whole||!res.length).slice(0,3),close=res.length||offer.length?[]:guesses();
+  if(!res.length&&offer.length){
+    $('count').textContent='No match. '+one(offer.length,'category','categories')+' to try';
+    $('listPane').innerHTML=`<div class="empty try"><h2>Try a category</h2><p>No merchant's name or details match "${esc(S.q.trim())}".</p></div><ul class="rows">${offer.map(catRow).join('')}</ul><p class="hint">The list is dated ${esc(DATE)}, so check the Pocket app to be sure.</p>`;
+  }else if(close.length){
     $('count').textContent='No exact match. '+one(close.length,'close match','close matches');
     $('listPane').innerHTML=`<div class="empty try"><h2>Did you mean?</h2><p>Nothing here matches "${esc(S.q.trim())}" as typed.</p></div><ul class="rows">${close.map(guessRow).join('')}</ul><p class="hint">Not what you meant? The list is dated ${esc(DATE)}, so check the Pocket app to be sure.</p>`;
   }else if(!res.length)$('listPane').innerHTML=`<div class="empty"><h2>Not in this list</h2><p>Nothing here matches${S.q.trim()?` "${esc(S.q.trim())}"`:' those filters'}${S.cats.size>2?` in the ${S.cats.size} chosen categories`:S.cats.size?` in ${esc([...S.cats].map(shortName).join(' or '))}`:''}. The list is dated ${esc(DATE)}, so check the Pocket app to be sure.</p></div>`;
@@ -155,6 +182,7 @@ function draw(){
       const o=f?!open.has('x'+i):open.has(i);if(S.q)r.sort((a,b)=>b._s-a._s);
       return `<section class="cat"><h2><button type="button" data-c="${i}" aria-expanded="${o}"><span class="bd has ${tone(c)}">${pic(c)}</span><span class="gn">${esc(catName(c))}</span><b>${r.length}</b><i class="chev"></i></button></h2>${o?`<ul class="rows">${r.map(m=>row(m,openRows.has(m._i))).join('')}</ul>`:''}</section>`}).join('');
   }
+  if(res.length&&offer.length)$('listPane').insertAdjacentHTML('afterbegin',`<ul class="rows offer">${offer.map(allRow).join('')}</ul>`);
 }
 
 /* Map --------------------------------------------------------------------- */
@@ -426,6 +454,7 @@ document.querySelector('main').addEventListener('click',e=>{const b=e.target.clo
     if(o){li.insertAdjacentHTML('beforeend',detail(m));openRows.add(m._i);showRow(m);
       /* The map that came back must not cover the row that was tapped */
       if(wasFolded){const under=$('mapbox').getBoundingClientRect().bottom+(li.closest('.cat')?.firstElementChild.offsetHeight||0),y=li.getBoundingClientRect().top;if(y<under)scrollBy(0,y-under)}}else{li.querySelector('.det')?.remove();openRows.delete(m._i);hideRow(m)}}
+  else if(b.dataset.cat!=null){S.cats=new Set([b.dataset.cat]);S.q=b.dataset.restQ;sync();change();document.querySelector('#listPane .open')?.focus({preventScroll:true})}
   else if(b.dataset.try!=null){S.q=b.dataset.try;sync();change();document.querySelector('#listPane .open')?.focus({preventScroll:true})}
   else if(b.dataset.rest!=null&&b.closest('.det'))openRest(b);
   else if(b.dataset.show!=null){showMap(true);showRow(D[+b.dataset.show]);const r=$('mapbox').getBoundingClientRect(),h=barBox().offsetHeight;if(r.top<h-5||r.bottom>innerHeight)scrollBy(0,r.top-h)}

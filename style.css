@@ -138,6 +138,7 @@ main:has(#listPane:empty) #pinNote{min-height:21px}
 /* Close matches, right under the count so they show above the keyboard */
 .empty.try{padding:12px 0}.empty.try h2,.empty.try p{margin:0}.empty.try+.rows{border-bottom:1px solid var(--line)}.rows+.hint{margin-top:12px}
 .bd.look{border:0;color:var(--link)}
+.offer .open{align-items:center;padding:6px 0;min-height:52px;color:var(--link)}
 
 /* Few results: the page stays tall enough to bring the search field to the top */
 .typing main{min-height:100vh}
