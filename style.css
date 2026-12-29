@@ -79,7 +79,7 @@ button{touch-action:manipulation}
 #nearBox .w>div{max-width:560px}#nearMsg{margin:0 0 10px}
 #foods{display:flex;flex-wrap:wrap;gap:8px}
 #foods button{border:1.5px solid var(--soft);border-radius:22px;background:var(--bg);padding:0 14px;font-size:15px}
-#foods [aria-pressed=true]{background:var(--sky);border-color:var(--sky);color:#fff}
+#foods [aria-pressed=true]{background:var(--pin);border-color:var(--pin);color:var(--pin-text)}
 @media(min-width:760px){#filters .w{grid-template-columns:repeat(2,minmax(0,1fr))}#filters fieldset,#fDone{grid-column:1/-1}#fDone{justify-self:start}}
 
 main{padding-bottom:40px}
@@ -123,9 +123,21 @@ main{padding-bottom:40px}
 #card .go a,#card .go button{padding:0 12px}
 @media(max-width:380px){#card .go a,#card .go button{padding:0 10px}}
 .det>.go{margin:0 0 12px}
+.det>.rest+.br{margin-top:4px}
 .more{margin:14px 0}
+/* Until the list has loaded, still grey rows hold its place, so the footer does not jump */
+#listPane:empty{height:640px;background:
+  radial-gradient(circle at 16px 29px,var(--line) 15.5px,#0000 16px) 0 0/100% 57px repeat-y,
+  linear-gradient(#0000 21px,var(--line) 21px 36px,#0000 36px) 44px 0/200px 57px repeat-y,
+  linear-gradient(#0000 21px,var(--line) 21px 36px,#0000 36px) 100% 0/32px 57px repeat-y,
+  linear-gradient(var(--line) 1px,#0000 1px) 0 0/100% 57px repeat-y}
+main:has(#listPane:empty) #pinNote{min-height:21px}
+@media(max-width:440px){main:has(#listPane:empty) #pinNote{min-height:42px}}
+@media(scripting:none){#listPane:empty{display:none}}
 .empty{padding:26px 0;max-width:46ch}.empty h2{font-size:21px;margin:0 0 8px;line-height:1.25}
 
+/* Few results: the page stays tall enough to bring the search field to the top */
+.typing main{min-height:100vh}
 /* The map stays under the search bar while the list scrolls. It never takes more than about a third of a phone screen */
 body{overflow-anchor:none;--map:clamp(190px,37vh,340px)}
 @supports(height:1svh){body{--map:clamp(190px,37svh,340px)}}
@@ -137,6 +149,8 @@ body{overflow-anchor:none;--map:clamp(190px,37vh,340px)}
 #mapPane{position:sticky;top:64px;z-index:1000;height:var(--map);margin:0 calc(50% - 50vw)}
 #mapbox{position:relative;overflow:hidden;height:100%;isolation:isolate;border-bottom:1px solid var(--line)}
 #map{width:100%;height:100%;background:var(--mapbg);font-family:inherit}
+/* Dark mode: the first map images are awaited on a dark background. Afterwards the blue behind them tints the map */
+@media(prefers-color-scheme:dark){#map:not(.ready){background:#1a2136}}
 #map .leaflet-tile-pane{filter:var(--tiles);opacity:var(--tile-mix,1)}
 #map .leaflet-control-attribution{background:var(--bg);color:var(--ink);font-size:11px;padding:2px 6px;border-radius:6px 0 0 0}
 #map .leaflet-control-attribution a{color:var(--link)}
@@ -171,7 +185,12 @@ html:not(.full) :is(#catBtn,#mapCats){display:none}
 #mapCats{position:absolute;left:10px;right:10px;top:54px;z-index:1000;flex-wrap:wrap;max-height:calc(100% - 90px);overflow:auto;overscroll-behavior:contain;padding:12px;border-radius:10px;background:var(--sky);color:#fff;box-shadow:0 3px 16px #0005}
 @media(max-width:999px){#mapCats:not([hidden])~.zoom{visibility:hidden}}
 @media(min-width:1000px){#mapCats{left:64px;right:auto;width:420px}}
-.full #mapMsg{top:auto;bottom:36px;right:50%;transform:translateX(50%);white-space:nowrap}
+.full #mapMsg{top:auto;bottom:88px;right:50%;transform:translateX(50%);white-space:nowrap}
+/* Near me on the expanded map: in the corner closest to the thumb */
+html:not(.full) #nearFull{display:none}
+#nearFull{position:absolute;isolation:isolate;right:6px;bottom:30px;z-index:1000;display:flex;align-items:center;gap:8px;height:52px;border:0;background:none;color:var(--ink);padding:0 18px 0 16px;font-size:15px;font-weight:700;--stroke:2.5}
+#nearFull::before{content:"";position:absolute;inset:4px;z-index:-1;border-radius:22px;background:var(--card);box-shadow:0 0 0 1px var(--line),0 1px 3px #0003}
+#nearFull[aria-pressed=true]{color:var(--pin-text)}#nearFull[aria-pressed=true]::before{background:var(--pin)}
 /* On phones, zoom and "Whole map" show only on the expanded map. Two fingers zoom the small one */
 @media(max-width:999px){html:not(.full) .zoom{display:none}}
 #mapMsg{position:absolute;right:10px;top:60px;margin:0;padding:7px 11px;border-radius:8px;background:var(--card);font-weight:700;font-size:14px;z-index:1000}
