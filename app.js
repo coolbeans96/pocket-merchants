@@ -69,12 +69,16 @@ function branch(m,b,i){
   const at=[b.b,b.a].filter(x=>x&&x!==b.n).join(', '),sr=esc(m.n+', '+b.n);
   return `<strong>${esc(b.n)}</strong>${at?`<span>${esc(at)}</span>`:''}${b.k?'<span class="ok">Confirmed in the Pocket app</span>':''}${b.p?'<span>Approximate pin: marks the building, not the shop</span>':''}${b.h?'<span>May be a home. Contact them before you visit</span>':''}${b.o?'':'<span>Location not recently checked</span>'}<div class="go">${/^https:\/\//.test(b.u||'')?`<a href="${esc(b.u)}" target="_blank" rel="noopener noreferrer">${b.x&&!b.p?'Open':'Search'} Google Maps<span class="sr"> for ${sr}</span></a>`:''}${b.x?`<button type="button" data-near="${m._i},${i}">Sort list from here<span class="sr">: ${sr}</span></button>`:''}</div>`;
 }
+const moreBranches=(n,items)=>`<button class="rest" type="button" data-rest aria-expanded="false"><i class="chev"></i>${one(n,'other branch','other branches')}</button><ul class="br" hidden>${items}</ul>`;
+const openRest=b=>{const o=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',o);b.nextElementSibling.hidden=!o};
 function detail(m){
   const bs=(m.b||[]).map((b,i)=>[b,i]);
   if(S.near)bs.sort((a,b)=>(a[0].x?km(a[0],S.near):1e9)-(b[0].x?km(b[0],S.near):1e9));
+  /* Branches that match the search or area come first. The others, and any after the third in a long list, wait behind a button */
+  const fits=bs.filter(x=>m._b.includes(x[0])),head=fits.length&&fits.length<bs.length?fits:bs.length>4?bs.slice(0,3):bs,rest=bs.filter(x=>!head.includes(x)),items=l=>l.map(x=>`<li>${branch(m,...x)}</li>`).join('');
   const none=`<p>${m.z?'No open branch found.':'No location listed. It may sell online, from home or at events.'} Check the Pocket app before you go.</p>`;
   const show=hasPin(m)?`<div class="go toMap"><button type="button" data-show="${m._i}">Show on map</button></div>`:'';
-  return `<div class="det">${bs.length?`<p>Branches found online. Check the Pocket app before you go.</p>${show}<ul class="br">${bs.map(x=>`<li>${branch(m,...x)}</li>`).join('')}</ul>`:none}</div>`;
+  return `<div class="det">${bs.length?`<p>Branches found online. Check the Pocket app before you go.</p>${show}<ul class="br">${items(head)}</ul>${rest.length?moreBranches(rest.length,items(rest)):''}`:none}</div>`;
 }
 const filtered=()=>S.q.trim()||S.cats.size>0||S.area||S.food;
 let res=[];
@@ -90,7 +94,8 @@ function draw(){
   $('gaps').innerHTML=g.map(t=>`<p class="hint">${t}</p>`).join('');
   $('clear').hidden=!(f||S.near);
   const n=[S.area,S.food,S.near&&!S.near.me].filter(Boolean).length;$('fBtn').textContent=n?`Filters (${n})`:'Filters';
-  $('nearBtn').setAttribute('aria-pressed',!!S.near?.me);
+  for(const b of ['nearBtn','nearFull'])$(b).setAttribute('aria-pressed',!!S.near?.me);
+  $('fDone').textContent='Show '+one(res.length,'merchant','merchants');
   if(!res.length)$('listPane').innerHTML=`<div class="empty"><h2>Not in this list</h2><p>Nothing here matches${S.q.trim()?` "${esc(S.q.trim())}"`:' those filters'}${S.cats.size>2?` in the ${S.cats.size} chosen categories`:S.cats.size?` in ${esc([...S.cats].map(shortName).join(' or '))}`:''}. The list is dated ${esc(DATE)}, so check the Pocket app to be sure.</p></div>`;
   else if(S.near){
     const a=res.map(m=>[nearest(m),m]).sort((x,y)=>x[0]===y[0]?0:x[0]-y[0]);
@@ -119,7 +124,7 @@ function startMap(){
   map.createPane('hot');map.createPane('me');
   let good=0,bad=0;
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'})
-    .on('tileload',()=>{good++;$('tileNote').hidden=true}).on('tileerror',()=>{if(++bad>2&&!good)$('tileNote').hidden=false}).addTo(map);
+    .once('load',()=>{if(good)$('map').classList.add('ready')}).on('tileload',()=>{good++;$('tileNote').hidden=true}).on('tileerror',()=>{if(++bad>2&&!good)$('tileNote').hidden=false}).addTo(map);
   group=L.markerClusterGroup({maxClusterRadius:z=>z<12?44:32,disableClusteringAtZoom:SPLIT,spiderfyOnMaxZoom:false,zoomToBoundsOnClick:false,showCoverageOnHover:false,animate:!calm,
     iconCreateFunction:c=>{const n=c.getChildCount();return icon('many '+(n<10?'d1':n<50?'d2':'d3'),n,44)}}).addTo(map)
     .on('clusterclick clusterkeypress',e=>{if(e.type==='clusterkeypress'&&e.originalEvent.key!=='Enter')return;const b=e.layer.getBounds();map.setView(b.getCenter(),Math.max(map.getZoom()+1,Math.min(16,map.getBoundsZoom(b,false,L.point(70,70)))))})
@@ -252,7 +257,7 @@ function drawCard(){
   if(ps.length>1)c.innerHTML=`<div class="hd"><h2 id="cardName">${ps.length} pins here</h2>${close}</div><ul class="rows">${ps.map((p,i)=>`<li class="m"><button class="open" type="button" data-pick="${i}">${logo(p.m,true)}<span class="tx"><span class="nm">${esc(p.m.n)}</span><span class="ar">${esc([shortName(p.m.c),p.b.n==='Branch'?'':p.b.n].filter(Boolean).join(', '))}</span></span></button></li>`).join('')}</ul>`;
   else{
     const {m,b,i}=ps[0],more=(m.b||[]).length-1,nt=[m.f,m.t].filter(Boolean).join('. ');
-    c.innerHTML=`${depth>1?`<div class="hd"><button class="back" type="button" data-back>${BACK}Back to ${cards[0].length} pins</button>${close}</div>`:''}<div class="hd">${logo(m,true)}<div class="tx"><h2 id="cardName">${esc(m.n)}</h2><span class="ar">${esc(catName(m.c))}</span></div>${depth>1?'':close}</div>${nt?`<p class="nt">${esc(nt)}</p>`:''}${m.w?`<p class="wn">${esc(m.w)}</p>`:''}<div class="br"><div>${branch(m,b,i)}</div></div>${more?`<button class="rest" type="button" data-rest aria-expanded="false"><i class="chev"></i>${one(more,'other branch','other branches')}</button><ul class="br" hidden>${m.b.map((b,j)=>j===i?'':`<li>${branch(m,b,j)}</li>`).join('')}</ul>`:''}<p class="hint">Found online. Check the Pocket app before you go.</p>`;
+    c.innerHTML=`${depth>1?`<div class="hd"><button class="back" type="button" data-back>${BACK}Back to ${cards[0].length} pins</button>${close}</div>`:''}<div class="hd">${logo(m,true)}<div class="tx"><h2 id="cardName">${esc(m.n)}</h2><span class="ar">${esc(catName(m.c))}</span></div>${depth>1?'':close}</div>${nt?`<p class="nt">${esc(nt)}</p>`:''}${m.w?`<p class="wn">${esc(m.w)}</p>`:''}<div class="br"><div>${branch(m,b,i)}</div></div>${more?moreBranches(more,m.b.map((b,j)=>j===i?'':`<li>${branch(m,b,j)}</li>`).join('')):''}<p class="hint">Found online. Check the Pocket app before you go.</p>`;
   }
   c.querySelectorAll('.logo img').forEach(x=>{const row=x.closest('[data-pick]'),m=ps[row?+row.dataset.pick:0].m;x.onerror=()=>x.parentNode.outerHTML=badge(m,true)});
   c.scrollTop=0;placeCard();
@@ -268,7 +273,7 @@ $('card').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.
   if(d.close!=null)closeCard();
   else if(d.back!=null)history.back();
   else if(d.pick!=null)openCard([cards[depth-1][+d.pick]],true);
-  else if(d.rest!=null){const o=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',o);b.nextElementSibling.hidden=!o}
+  else if(d.rest!=null)openRest(b);
 };
 addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('mapCats').hidden){pickCats(false);$('catBtn').focus()}else if(depth)closeCard();else expand(false)});
 
@@ -290,17 +295,32 @@ function showMap(on){
   if(scrollY>0&&!wide.matches)scrollBy(0,$('listPane').getBoundingClientRect().top-y);
   if(on){if(stale)drawMap();else map?.invalidateSize({animate:false})}
 }
-function change(stay){
-  clearTimeout(timer);closeCard();
-  open=new Set([...open].filter(x=>typeof x==='number'));openRows.clear();shown=60;draw();drawMap(stay===true);top0();
+/* On phones the keyboard covers the list, so the map folds away while typing in the search field and the matches move up.
+   It comes back when the search is sent, another control is used, a result is opened, or the empty field is left.
+   Leaving the field with words in it does not bring it back: that would move the list under the finger that taps a result.
+   A map that was already hidden stays hidden */
+let folded=false;
+function fold(on){
+  if(on===folded||on&&(wide.matches||!mapVisible()))return;
+  showMap(!on);folded=on;document.body.classList.toggle('typing',on);
+  if(on)scrollTo(0,mainTop());
 }
+/* A list that was at its start is still at its start below the map */
+function unfold(){const start=scrollY<=mainTop()+1;fold(false);if(start)scrollTo(0,mainTop())}
+function change(stay,typing){
+  clearTimeout(timer);closeCard();
+  open=new Set([...open].filter(x=>typeof x==='number'));openRows.clear();shown=60;draw();
+  if(folded&&!typing){stale=true;fold(false)}else drawMap(stay===true);
+  top0();
+}
+const typed=()=>change(false,true);
 const toggle=(b,p,o)=>{$(p).hidden=!o;$(b).setAttribute('aria-expanded',o)};
 function filtersOpen(o){if(o)$('nearBox').hidden=true;toggle('fBtn','filters',o);if(o)scrollTo(0,$('filters').getBoundingClientRect().top+scrollY-barBox().offsetHeight)}
 $('rulesBtn').onclick=()=>toggle('rulesBtn','rules',$('rules').hidden);
 $('rulesClose').onclick=()=>{toggle('rulesBtn','rules',false);$('rulesBtn').focus()};
 $('fBtn').onclick=()=>filtersOpen($('filters').hidden);
 $('fDone').onclick=()=>{filtersOpen(false);top0();$('fBtn').focus({preventScroll:true})};
-$('mapBtn').onclick=()=>showMap(document.body.classList.contains('nomap'));
+$('mapBtn').onclick=()=>folded?unfold():showMap(document.body.classList.contains('nomap'));
 /* Several categories can be on at once. "All" turns them off */
 const catRows=[$('cats'),$('mapCats')];
 for(const el of catRows)el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=b.dataset.k;if(!c)S.cats.clear();else if(!S.cats.delete(c))S.cats.add(c);sync();change(true)};
@@ -310,9 +330,11 @@ function fadeRow(){const x=strip.scrollLeft,end=strip.scrollWidth-strip.clientWi
 strip.addEventListener('scroll',fadeRow,{passive:true});
 for(const el of [strip,$('cats')])new ResizeObserver(fadeRow).observe(el);
 let timer=0;
-$('q').oninput=e=>{S.q=e.target.value;$('qx').hidden=!S.q;clearTimeout(timer);timer=setTimeout(change,S.q?WAIT:0)};
+$('q').oninput=e=>{S.q=e.target.value;$('qx').hidden=!S.q;clearTimeout(timer);timer=setTimeout(typed,S.q?WAIT:0)};
+$('q').onfocus=()=>fold(true);
+$('q').onblur=()=>setTimeout(()=>{if(!S.q.trim()&&document.activeElement!==$('q')&&folded)unfold()},300);
 $('q').onkeydown=e=>{if(e.key==='Enter'){change();e.target.blur()}};
-$('qx').onclick=()=>{S.q='';sync();change();$('q').focus({preventScroll:true})};
+$('qx').onclick=()=>{S.q='';sync();typed();$('q').focus({preventScroll:true})};
 $('fArea').onchange=e=>{S.area=e.target.value;change()};
 const nearArea=v=>{S.near=centres[v]?{x:centres[v].x,y:centres[v].y,label:v}:null;sync();change()};
 $('fNear').onchange=e=>nearArea(e.target.value);
@@ -327,13 +349,16 @@ function sync(){$('q').value=S.q;$('qx').hidden=!S.q;$('fArea').value=S.area;con
 
 /* Near me: asks only on tap. The position is kept in memory and nowhere else */
 let asking=false;
-function noLocation(t){filtersOpen(false);$('nearBox').hidden=false;$('nearMsg').textContent=t;scrollTo(0,Math.max(0,$('nearBox').getBoundingClientRect().top+scrollY-barBox().offsetHeight));$('nArea').focus({preventScroll:true})}
+function noLocation(t){expand(false);filtersOpen(false);$('nearBox').hidden=false;$('nearMsg').textContent=t;scrollTo(0,Math.max(0,$('nearBox').getBoundingClientRect().top+scrollY-barBox().offsetHeight));$('nArea').focus({preventScroll:true})}
+const nearLabel=t=>{$('nearBtn').textContent=$('nearText').textContent=t};
+/* The expanded map has its own button. Without a location, the page behind it comes back to offer the areas */
+$('nearFull').onclick=()=>{pickCats(false);$('nearBtn').click()};
 $('nearBtn').onclick=()=>{
   if(asking)return;
   if(S.near?.me){S.near=null;sync();change();return}
   if(!navigator.geolocation)return noLocation('This browser cannot share a location. Choose an area instead.');
-  asking=true;$('nearBtn').textContent='Finding you';
-  const done=()=>{asking=false;$('nearBtn').textContent='Near me'};
+  asking=true;nearLabel('Finding you');
+  const done=()=>{asking=false;nearLabel('Near me')};
   navigator.geolocation.getCurrentPosition(p=>{done();
     const me={x:p.coords.longitude,y:p.coords.latitude,label:'you',me:true};
     if(Math.min(...ALL.map(p=>km(p.b,me)))>80)return noLocation('You seem to be outside Brunei. Choose an area instead.');
@@ -347,8 +372,11 @@ document.querySelector('main').addEventListener('click',e=>{const b=e.target.clo
   if(b.dataset.c!=null){const i=+b.dataset.c,k=filtered()?'x'+i:i,y=b.getBoundingClientRect().top;open.has(k)?open.delete(k):open.add(k);draw();
     /* The name stays where it was tapped, even when a long list above it closes */
     const h=document.querySelector(`[data-c="${i}"]`);if(h){h.focus({preventScroll:true});scrollBy(0,h.getBoundingClientRect().top-y)}}
-  else if(b.dataset.m!=null){const m=D[+b.dataset.m],o=b.getAttribute('aria-expanded')!=='true',li=b.closest('.m');b.setAttribute('aria-expanded',o);li.classList.toggle('on',o);
-    if(o){li.insertAdjacentHTML('beforeend',detail(m));openRows.add(m._i);showRow(m)}else{li.querySelector('.det')?.remove();openRows.delete(m._i);hideRow(m)}}
+  else if(b.dataset.m!=null){const m=D[+b.dataset.m],o=b.getAttribute('aria-expanded')!=='true',li=b.closest('.m'),wasFolded=folded;fold(false);b.setAttribute('aria-expanded',o);li.classList.toggle('on',o);
+    if(o){li.insertAdjacentHTML('beforeend',detail(m));openRows.add(m._i);showRow(m);
+      /* The map that came back must not cover the row that was tapped */
+      if(wasFolded){const under=$('mapbox').getBoundingClientRect().bottom+(li.closest('.cat')?.firstElementChild.offsetHeight||0),y=li.getBoundingClientRect().top;if(y<under)scrollBy(0,y-under)}}else{li.querySelector('.det')?.remove();openRows.delete(m._i);hideRow(m)}}
+  else if(b.dataset.rest!=null&&b.closest('.det'))openRest(b);
   else if(b.dataset.show!=null){showMap(true);showRow(D[+b.dataset.show]);const r=$('mapbox').getBoundingClientRect(),h=barBox().offsetHeight;if(r.top<h-5||r.bottom>innerHeight)scrollBy(0,r.top-h)}
   else if(b.dataset.near){if(full){depth=0;drawCard();expand(false)}const [i,j]=b.dataset.near.split(',').map(Number),m=D[i],p=m.b[j];Object.assign(S,{q:'',near:{x:p.x,y:p.y,label:m.n+(p.n&&p.n!=='Branch'?', '+p.n:'')}});sync();change()}
   else if(b.id==='moreBtn'){shown+=60;draw()}});
